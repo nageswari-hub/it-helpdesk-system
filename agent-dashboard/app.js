@@ -77,7 +77,28 @@
   let isDragUpdating = false;
   let isBulkUpdating = false;
   const selectedTicketIds = new Set();
+  const pendingActions = new Set();
   const SUPPORTED_STATUSES = ["Open", "In Progress", "Waiting on User", "Resolved"];
+
+  async function runAsyncAction(key, actionFn, { onSuccess, onError } = {}) {
+    if (pendingActions.has(key)) return;
+    pendingActions.add(key);
+    try {
+      const result = await Promise.resolve().then(actionFn);
+      if (!result) {
+        const err = new Error("Operation returned no result.");
+        if (onError) onError(err);
+        else showActionFeedback(err.message, true);
+        return;
+      }
+      if (onSuccess) onSuccess(result);
+    } catch (err) {
+      if (onError) onError(err);
+      else showActionFeedback(err && err.message ? err.message : "Operation failed.", true);
+    } finally {
+      pendingActions.delete(key);
+    }
+  }
 
   const agentSelect = document.getElementById("agentSelect");
   const agentSearch = document.getElementById("agentSearch");
@@ -233,28 +254,28 @@
   function bindRowActionHandlers(container, data) {
     container.querySelectorAll("[data-claim]").forEach(btn => {
       btn.addEventListener("click", () => {
+        const ticketId = btn.dataset.claim;
         const host = btn.closest("tr, .kanban-card");
         const controls = host ? host.querySelectorAll("button, select") : [btn];
         controls.forEach(el => { el.disabled = true; });
-        try {
-          const currentAgent = data.users.find(u => u.id === activeAgentId);
-          if (!currentAgent) {
-            showActionFeedback("No active agent selected.", true);
-            controls.forEach(el => { el.disabled = false; });
-            return;
+        runAsyncAction(
+          `claim:${ticketId}`,
+          () => {
+            const currentAgent = data.users.find(u => u.id === activeAgentId);
+            if (!currentAgent) throw new Error("No active agent selected.");
+            return updateTicket(ticketId, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
+          },
+          {
+            onSuccess: () => {
+              showActionFeedback(`Claimed ${ticketId} and set to In Progress.`);
+              render();
+            },
+            onError: err => {
+              showActionFeedback(err && err.message ? err.message : `Failed to claim ${ticketId}.`, true);
+              controls.forEach(el => { el.disabled = false; });
+            }
           }
-          const updated = updateTicket(btn.dataset.claim, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
-          if (!updated) {
-            showActionFeedback(`Failed to claim ${btn.dataset.claim}.`, true);
-            controls.forEach(el => { el.disabled = false; });
-            return;
-          }
-          showActionFeedback(`Claimed ${btn.dataset.claim} and set to In Progress.`);
-          render();
-        } catch (err) {
-          showActionFeedback(`Error claiming ${btn.dataset.claim}.`, true);
-          controls.forEach(el => { el.disabled = false; });
-        }
+        );
       });
     });
 
@@ -265,20 +286,23 @@
         const host = select.closest("tr, .kanban-card");
         const controls = host ? host.querySelectorAll("button, select") : [select];
         controls.forEach(el => { el.disabled = true; });
-        try {
-          const currentAgent = data.users.find(u => u.id === activeAgentId);
-          const updated = updateTicket(ticketId, { status: newStatus }, currentAgent ? currentAgent.name : "Support Agent");
-          if (!updated) {
-            showActionFeedback(`Failed to update status for ${ticketId}.`, true);
-            controls.forEach(el => { el.disabled = false; });
-            return;
+        runAsyncAction(
+          `status:${ticketId}`,
+          () => {
+            const currentAgent = data.users.find(u => u.id === activeAgentId);
+            return updateTicket(ticketId, { status: newStatus }, currentAgent ? currentAgent.name : "Support Agent");
+          },
+          {
+            onSuccess: () => {
+              showActionFeedback(`Updated ${ticketId} status to ${newStatus}.`);
+              render();
+            },
+            onError: () => {
+              showActionFeedback(`Failed to update status for ${ticketId}.`, true);
+              controls.forEach(el => { el.disabled = false; });
+            }
           }
-          showActionFeedback(`Updated ${ticketId} status to ${newStatus}.`);
-          render();
-        } catch (err) {
-          showActionFeedback(`Error updating ${ticketId}.`, true);
-          controls.forEach(el => { el.disabled = false; });
-        }
+        );
       });
     });
 
@@ -761,7 +785,16 @@
     render();
   });
   document.getElementById("closeWorkModal").addEventListener("click", () => workModal.classList.remove("open"));
-  window.addEventListener("storage", render);
+  let lastCrossTabAlertAt = 0;
+  window.addEventListener("storage", e => {
+    if (e && e.key && e.key !== "it_helpdesk_system_v1") return;
+    render();
+    const now = Date.now();
+    if (now - lastCrossTabAlertAt > 1500) {
+      lastCrossTabAlertAt = now;
+      showActionFeedback("Ticket data updated in another tab. Queue refreshed.");
+    }
+  });
 
   render();
   setInterval(updateSlaCountdowns, 30000);

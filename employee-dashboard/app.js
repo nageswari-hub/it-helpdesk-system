@@ -1,15 +1,16 @@
 (function () {
   const {
     load,
-    patch,
-    createTicket,
-    updateTicket,
-    addComment,
     statusBadgeClass,
     priorityBadgeClass,
     formatTimeAgo,
     escapeHtml
   } = window.HelpdeskStore;
+  const Service = window.EmployeeService;
+  const patch = (...args) => Service.patch(...args);
+  const createTicket = (...args) => Service.createTicket(...args);
+  const updateTicket = (...args) => Service.updateTicket(...args);
+  const addComment = (...args) => Service.addComment(...args);
 
   const toastStack = document.createElement("div");
   toastStack.className = "toast-stack";
@@ -221,7 +222,7 @@
     }).join("");
 
     container.querySelectorAll("[data-kb-vote]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const kbId = btn.dataset.kbVote;
         const freshVotes = loadKbVotes();
         const voteKey = `${currentUserId}:${kbId}`;
@@ -230,7 +231,7 @@
         else delete freshVotes[voteKey];
         localStorage.setItem(KB_VOTES_KEY, JSON.stringify(freshVotes));
 
-        patch(d => {
+        await patch(d => {
           const art = d.kbArticles.find(x => x.id === kbId);
           if (art) {
             art.helpfulCount = Math.max(0, (art.helpfulCount || 0) + (nextVoted ? 1 : -1));
