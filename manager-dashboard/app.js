@@ -47,6 +47,142 @@
     });
   }
 
+  function toLocalDateKey(dateInput) {
+    if (!dateInput) return null;
+    const ms = Date.parse(dateInput);
+    if (Number.isNaN(ms)) return null;
+    const d = new Date(ms);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function formatShortDate(dateKey) {
+    const [y, m, d] = dateKey.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function renderVolumeResolutionChart(tickets, windowValue) {
+    const el = document.getElementById("volumeResolutionChart");
+    if (!el) return;
+
+    if (!tickets.length) {
+      el.innerHTML = `<div class="empty-state">No ticket trend data available for the selected filters.</div>`;
+      return;
+    }
+
+    const incomingMap = new Map();
+    const resolvedMap = new Map();
+
+    tickets.forEach(t => {
+      const cKey = toLocalDateKey(t.createdAt);
+      if (cKey) incomingMap.set(cKey, (incomingMap.get(cKey) || 0) + 1);
+      if (t.resolvedAt) {
+        const rKey = toLocalDateKey(t.resolvedAt);
+        if (rKey) resolvedMap.set(rKey, (resolvedMap.get(rKey) || 0) + 1);
+      }
+    });
+
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let startDate;
+    let endDate = todayStart;
+
+    if (windowValue === "TODAY") {
+      startDate = todayStart;
+    } else if (windowValue === "7D") {
+      startDate = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
+    } else if (windowValue === "30D") {
+      startDate = new Date(todayStart.getTime() - 29 * 24 * 60 * 60 * 1000);
+    } else {
+      const allKeys = [...incomingMap.keys(), ...resolvedMap.keys()].sort();
+      if (!allKeys.length) {
+        el.innerHTML = `<div class="empty-state">No valid dates available for the selected filters.</div>`;
+        return;
+      }
+      const [sy, sm, sd] = allKeys[0].split("-").map(Number);
+      const [ey, em, ed] = allKeys[allKeys.length - 1].split("-").map(Number);
+      startDate = new Date(sy, sm - 1, sd);
+      const maxDataDate = new Date(ey, em - 1, ed);
+      endDate = maxDataDate > todayStart ? maxDataDate : todayStart;
+    }
+
+    const dateKeys = [];
+    for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+      dateKeys.push(toLocalDateKey(d));
+    }
+
+    const series = dateKeys.map(k => ({
+      date: k,
+      incoming: incomingMap.get(k) || 0,
+      resolved: resolvedMap.get(k) || 0
+    }));
+
+    const maxVal = Math.max(1, ...series.map(s => Math.max(s.incoming, s.resolved)));
+    const width = 720;
+    const height = 250;
+    const pad = { top: 20, right: 24, bottom: 36, left: 40 };
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+
+    const xFor = i => series.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (series.length - 1)) * plotW;
+    const yFor = v => pad.top + plotH - (v / maxVal) * plotH;
+
+    const yTicks = [0, Math.ceil(maxVal / 2), maxVal].filter((v, i, arr) => arr.indexOf(v) === i);
+    const gridHtml = yTicks.map(v => {
+      const y = yFor(v).toFixed(1);
+      return `
+        <line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3" />
+        <text x="${pad.left - 8}" y="${Number(y) + 4}" text-anchor="end" font-size="11" fill="#64748b">${v}</text>
+      `;
+    }).join("");
+
+    const labelStep = Math.max(1, Math.ceil(series.length / 7));
+    const xLabelsHtml = series.map((s, i) => {
+      if (i % labelStep !== 0 && i !== series.length - 1) return "";
+      const x = xFor(i).toFixed(1);
+      return `<text x="${x}" y="${height - 10}" text-anchor="middle" font-size="11" fill="#64748b">${escapeHtml(formatShortDate(s.date))}</text>`;
+    }).join("");
+
+    const incomingPts = series.map((s, i) => `${xFor(i).toFixed(1)},${yFor(s.incoming).toFixed(1)}`).join(" ");
+    const resolvedPts = series.map((s, i) => `${xFor(i).toFixed(1)},${yFor(s.resolved).toFixed(1)}`).join(" ");
+
+    const pointsHtml = series.map((s, i) => {
+      const x = xFor(i).toFixed(1);
+      const yIn = yFor(s.incoming).toFixed(1);
+      const yRes = yFor(s.resolved).toFixed(1);
+      const tip = `${s.date}: ${s.incoming} incoming, ${s.resolved} resolved`;
+      return `
+        <circle class="trend-point" cx="${x}" cy="${yIn}" r="4" fill="#2563eb" aria-label="${escapeHtml(tip)}">
+          <title>${escapeHtml(tip)}</title>
+        </circle>
+        <circle class="trend-point" cx="${x}" cy="${yRes}" r="4" fill="#16a34a" aria-label="${escapeHtml(tip)}">
+          <title>${escapeHtml(tip)}</title>
+        </circle>
+      `;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="trend-legend" aria-label="Chart legend">
+        <span class="trend-legend-item"><span class="trend-swatch" style="background:#2563eb;"></span>Incoming (Created)</span>
+        <span class="trend-legend-item"><span class="trend-swatch" style="background:#16a34a;"></span>Resolved</span>
+      </div>
+      <div class="trend-chart-wrap">
+        <svg class="trend-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Daily ticket volume versus resolution trend chart">
+          ${gridHtml}
+          <line x1="${pad.left}" y1="${pad.top + plotH}" x2="${width - pad.right}" y2="${pad.top + plotH}" stroke="#cbd5e1" />
+          <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${pad.top + plotH}" stroke="#cbd5e1" />
+          ${xLabelsHtml}
+          ${series.length > 1 ? `<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${incomingPts}" />` : ""}
+          ${series.length > 1 ? `<polyline fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" points="${resolvedPts}" />` : ""}
+          ${pointsHtml}
+        </svg>
+      </div>
+    `;
+  }
+
   function renderStatusDistribution(tickets) {
     const el = document.getElementById("statusDistribution");
     if (!el) return;
@@ -261,6 +397,7 @@
 
     renderKpis(tickets, data.slaPolicies);
     renderStatusDistribution(tickets);
+    renderVolumeResolutionChart(tickets, timeWindowFilter.value);
 
     const catCounts = data.categories.map(c => [c, tickets.filter(t => t.category === c).length]);
     renderBarChart("categoryChart", catCounts, tickets.length, "#2563eb");
