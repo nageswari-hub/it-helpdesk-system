@@ -76,11 +76,27 @@
           </div>
         </div>
       </div>
+      <div id="bulkActionBar" class="toolbar" style="display:none; padding:0.5rem 1.25rem; border-bottom:1px solid var(--border, #e2e8f0); background:var(--bg, #f8fafc); flex-wrap:wrap; gap:0.5rem; align-items:center;">
+        <strong id="bulkSelectedCount" style="font-size:0.85rem;">0 selected</strong>
+        <select id="bulkStatusSelect" aria-label="Bulk status">
+          <option value="">-- Set Status --</option>
+          <option value="Open">Open</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Waiting on User">Waiting on User</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+        <select id="bulkAssigneeSelect" aria-label="Bulk assignee">
+          <option value="">-- Assign To --</option>
+        </select>
+        <button type="button" class="btn btn-primary btn-sm" id="applyBulkActionBtn">Apply</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="clearBulkSelectionBtn">Clear</button>
+      </div>
       <div id="queueActionFeedback" class="muted" role="status" aria-live="polite" style="padding:0 1.25rem 0.5rem; font-size:0.85rem; display:none;"></div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
+              <th style="width:32px;"><input type="checkbox" id="selectAllTickets" aria-label="Select all visible tickets" /></th>
               <th>Ticket</th>
               <th>Requester</th>
               <th>Category</th>
