@@ -761,7 +761,16 @@
     render();
   });
   document.getElementById("closeWorkModal").addEventListener("click", () => workModal.classList.remove("open"));
-  window.addEventListener("storage", render);
+  let lastCrossTabAlertAt = 0;
+  window.addEventListener("storage", e => {
+    if (e && e.key && e.key !== "it_helpdesk_system_v1") return;
+    render();
+    const now = Date.now();
+    if (now - lastCrossTabAlertAt > 1500) {
+      lastCrossTabAlertAt = now;
+      showActionFeedback("Ticket data updated in another tab. Queue refreshed.");
+    }
+  });
 
   render();
   setInterval(updateSlaCountdowns, 30000);
