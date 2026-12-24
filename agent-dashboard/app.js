@@ -488,9 +488,20 @@
     });
 
     document.getElementById("cannedSelect").addEventListener("change", e => {
-      if (e.target.value !== "") {
-        document.getElementById("agentNoteText").value = CANNED_RESPONSES[Number(e.target.value)];
+      if (e.target.value === "") return;
+      const template = CANNED_RESPONSES[Number(e.target.value)];
+      if (!template) return;
+      const noteEl = document.getElementById("agentNoteText");
+      if (noteEl.value.trim()) {
+        if (window.confirm("Replace existing reply text with the selected template? Click Cancel to append instead.")) {
+          noteEl.value = template;
+        } else {
+          noteEl.value = `${noteEl.value.trimEnd()}\n\n${template}`;
+        }
+      } else {
+        noteEl.value = template;
       }
+      noteEl.focus();
     });
 
     document.getElementById("agentCommentForm").addEventListener("submit", e => {
