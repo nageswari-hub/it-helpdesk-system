@@ -75,6 +75,8 @@
   let currentTab = "ALL";
   let currentView = "table";
   let isDragUpdating = false;
+  let isBulkUpdating = false;
+  const selectedTicketIds = new Set();
   const SUPPORTED_STATUSES = ["Open", "In Progress", "Waiting on User", "Resolved"];
 
   const agentSelect = document.getElementById("agentSelect");
@@ -85,6 +87,13 @@
   const assigneeFilter = document.getElementById("assigneeFilter");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const queueActionFeedback = document.getElementById("queueActionFeedback");
+  const bulkActionBar = document.getElementById("bulkActionBar");
+  const bulkSelectedCount = document.getElementById("bulkSelectedCount");
+  const bulkStatusSelect = document.getElementById("bulkStatusSelect");
+  const bulkAssigneeSelect = document.getElementById("bulkAssigneeSelect");
+  const applyBulkActionBtn = document.getElementById("applyBulkActionBtn");
+  const clearBulkSelectionBtn = document.getElementById("clearBulkSelectionBtn");
+  const selectAllTickets = document.getElementById("selectAllTickets");
   const tableWrap = document.querySelector(".table-wrap");
   const kanbanBoard = document.getElementById("agentKanbanBoard");
   const workModal = document.getElementById("workModal");
@@ -156,6 +165,42 @@
     ].join("");
     const validAssignees = new Set(["ALL", "UNASSIGNED", ...agents.map(a => a.id)]);
     assigneeFilter.value = validAssignees.has(currentAssignee) ? currentAssignee : "ALL";
+
+    if (bulkAssigneeSelect) {
+      const currentBulkAssignee = bulkAssigneeSelect.value || "";
+      bulkAssigneeSelect.innerHTML = [
+        `<option value="">-- Assign To --</option>`,
+        `<option value="UNASSIGNED">Unassigned</option>`,
+        ...agents.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`)
+      ].join("");
+      bulkAssigneeSelect.value = currentBulkAssignee;
+    }
+  }
+
+  function updateBulkBar(visibleTickets) {
+    if (!bulkActionBar || !bulkSelectedCount) return;
+    const count = selectedTicketIds.size;
+    bulkSelectedCount.textContent = `${count} selected`;
+    bulkActionBar.style.display = count > 0 ? "flex" : "none";
+
+    if (selectAllTickets) {
+      const visibleIds = (visibleTickets || []).map(t => t.id);
+      const selectedVisible = visibleIds.filter(id => selectedTicketIds.has(id)).length;
+      selectAllTickets.checked = visibleIds.length > 0 && selectedVisible === visibleIds.length;
+      selectAllTickets.indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
+    }
+  }
+
+  function bindSelectionHandlers(container, visibleTickets) {
+    container.querySelectorAll(".ticket-select-cb").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const id = cb.dataset.selectTicket;
+        if (cb.checked) selectedTicketIds.add(id);
+        else selectedTicketIds.delete(id);
+        updateBulkBar(visibleTickets);
+      });
+    });
+    updateBulkBar(visibleTickets);
   }
 
   function getFilteredSortedTickets(data) {
@@ -247,7 +292,8 @@
 
     const tbody = document.getElementById("agentTableBody");
     if (!sorted.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No tickets in this queue view.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No tickets in this queue view.</td></tr>`;
+      updateBulkBar([]);
       return;
     }
 
@@ -255,6 +301,7 @@
       const sla = getSlaState(t, data.slaPolicies);
       return `
         <tr>
+          <td><input type="checkbox" class="ticket-select-cb" data-select-ticket="${escapeHtml(t.id)}" ${selectedTicketIds.has(t.id) ? "checked" : ""} aria-label="Select ${escapeHtml(t.id)}" /></td>
           <td>
             <strong>${escapeHtml(t.id)}</strong>
             <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}" style="margin-left:4px;">${escapeHtml(sla.text)}</span>
@@ -279,6 +326,7 @@
     }).join("");
 
     bindRowActionHandlers(tbody, data);
+    bindSelectionHandlers(tbody, sorted);
   }
 
   function renderKanban(data) {
@@ -299,7 +347,10 @@
             return `
               <div class="kanban-card" draggable="true" data-ticket-id="${escapeHtml(t.id)}" data-ticket-status="${escapeHtml(t.status)}">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:0.35rem; flex-wrap:wrap;">
-                  <strong>${escapeHtml(t.id)}</strong>
+                  <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer;">
+                    <input type="checkbox" class="ticket-select-cb" data-select-ticket="${escapeHtml(t.id)}" ${selectedTicketIds.has(t.id) ? "checked" : ""} aria-label="Select ${escapeHtml(t.id)}" />
+                    <strong>${escapeHtml(t.id)}</strong>
+                  </label>
                   <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}">${escapeHtml(sla.text)}</span>
                 </div>
                 <div style="font-size:0.9rem; font-weight:500;">${escapeHtml(t.title)}</div>
@@ -324,6 +375,7 @@
 
     bindRowActionHandlers(kanbanBoard, data);
     bindKanbanDragAndDrop(kanbanBoard, data);
+    bindSelectionHandlers(kanbanBoard, sorted);
   }
 
   function bindKanbanDragAndDrop(board, data) {
@@ -596,6 +648,80 @@
       if (kanbanBoard) kanbanBoard.style.display = "none";
       renderTable(data);
     }
+  }
+
+  if (selectAllTickets) {
+    selectAllTickets.addEventListener("change", () => {
+      const visibleTickets = getFilteredSortedTickets(load());
+      if (selectAllTickets.checked) {
+        visibleTickets.forEach(t => selectedTicketIds.add(t.id));
+      } else {
+        visibleTickets.forEach(t => selectedTicketIds.delete(t.id));
+      }
+      render();
+    });
+  }
+
+  if (clearBulkSelectionBtn) {
+    clearBulkSelectionBtn.addEventListener("click", () => {
+      selectedTicketIds.clear();
+      render();
+    });
+  }
+
+  if (applyBulkActionBtn) {
+    applyBulkActionBtn.addEventListener("click", () => {
+      if (isBulkUpdating || selectedTicketIds.size === 0) return;
+      const newStatus = bulkStatusSelect ? bulkStatusSelect.value : "";
+      const newAssignee = bulkAssigneeSelect ? bulkAssigneeSelect.value : "";
+      if (!newStatus && !newAssignee) {
+        showActionFeedback("Select a status or assignee to apply.", true);
+        return;
+      }
+
+      const ids = Array.from(selectedTicketIds);
+      if (ids.length > 1 && !window.confirm(`Apply bulk update to ${ids.length} selected tickets?`)) {
+        return;
+      }
+
+      const patch = {};
+      if (newStatus) patch.status = newStatus;
+      if (newAssignee === "UNASSIGNED") patch.assignedToId = null;
+      else if (newAssignee) patch.assignedToId = newAssignee;
+
+      isBulkUpdating = true;
+      applyBulkActionBtn.disabled = true;
+      const data = load();
+      const currentAgent = data.users.find(u => u.id === activeAgentId);
+      const actorName = currentAgent ? currentAgent.name : "Support Agent";
+
+      let succeeded = 0;
+      let failed = 0;
+      ids.forEach(id => {
+        try {
+          const updated = updateTicket(id, patch, actorName);
+          if (updated) succeeded += 1;
+          else failed += 1;
+        } catch (err) {
+          failed += 1;
+        }
+      });
+
+      selectedTicketIds.clear();
+      if (bulkStatusSelect) bulkStatusSelect.value = "";
+      if (bulkAssigneeSelect) bulkAssigneeSelect.value = "";
+      isBulkUpdating = false;
+      applyBulkActionBtn.disabled = false;
+      render();
+
+      if (failed > 0 && succeeded === 0) {
+        showActionFeedback(`Bulk update failed for all ${failed} ticket(s).`, true);
+      } else if (failed > 0) {
+        showActionFeedback(`Updated ${succeeded} ticket(s); ${failed} failed.`, true);
+      } else {
+        showActionFeedback(`Updated ${succeeded} ticket(s).`);
+      }
+    });
   }
 
   document.querySelectorAll("#viewToggle [data-view]").forEach(btn => {
