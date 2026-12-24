@@ -31,7 +31,15 @@
         <h2>My Technical Support Tickets</h2>
         <p>Submit IT issues, check resolution progress, and browse quick self-help articles.</p>
       </div>
-      <div class="toolbar">
+      <div class="toolbar" style="position:relative;">
+        <button id="notifBellBtn" type="button" class="btn btn-secondary btn-sm" aria-label="Notifications">🔔 <span id="notifCount">0</span></button>
+        <div id="notifPanel" class="card" style="display:none; position:absolute; top:2.6rem; right:0; width:320px; z-index:40; margin:0;">
+          <div class="card-header" style="padding:0.65rem 0.9rem;">
+            <strong style="font-size:0.86rem;">Recent Updates</strong>
+            <button id="markAllReadBtn" type="button" class="btn btn-secondary btn-sm">Mark all read</button>
+          </div>
+          <div id="notifList" class="card-body" style="padding:0.75rem; max-height:260px; overflow-y:auto;"></div>
+        </div>
         <select id="employeeSelect" aria-label="Switch Employee"></select>
         <button id="newTicketBtn" class="btn btn-primary">+ Raise New Ticket</button>
       </div>
