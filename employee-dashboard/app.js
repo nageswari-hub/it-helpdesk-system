@@ -328,6 +328,10 @@
           `).join("")}
           <button class="btn btn-sm btn-danger" id="reopenBtn" style="margin-left:auto;">Reopen Ticket</button>
         </div>
+        <div class="toolbar" style="margin-top:0.55rem;">
+          <input type="text" id="ratingCommentInput" value="${escapeHtml(ticket.ratingComment || "")}" placeholder="Optional feedback on resolution quality..." style="flex:1;" maxlength="250" />
+          <button type="button" id="saveRatingCommentBtn" class="btn btn-secondary btn-sm">Save Feedback</button>
+        </div>
       </div>
     ` : "";
 
@@ -396,6 +400,20 @@
         render();
       });
     });
+
+    const saveCommentBtn = document.getElementById("saveRatingCommentBtn");
+    if (saveCommentBtn) {
+      saveCommentBtn.addEventListener("click", () => {
+        const user = data.users.find(u => u.id === currentUserId);
+        const commentVal = document.getElementById("ratingCommentInput").value.trim();
+        patch(d => {
+          const t = d.tickets.find(x => x.id === ticket.id);
+          if (t) t.ratingComment = commentVal;
+        }, user.name, `Submitted CSAT feedback on ${ticket.id}`);
+        openTicketDetail(ticket.id);
+        render();
+      });
+    }
 
     const reopenBtn = document.getElementById("reopenBtn");
     if (reopenBtn) {
