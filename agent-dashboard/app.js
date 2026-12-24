@@ -84,6 +84,7 @@
   let currentTab = "ALL";
   let currentView = "table";
   let currentDensity = "comfortable";
+  let detailTextScale = 100;
   const visibleColumns = {
     requester: true,
     category: true,
@@ -566,6 +567,8 @@
         <button id="saveTicketChanges" class="btn btn-primary btn-sm">Save Ticket Updates</button>
         <button id="quickResolve" class="btn btn-success btn-sm">Mark Resolved</button>
         <button type="button" id="copyTicketDetails" class="btn btn-secondary btn-sm">Copy Details</button>
+        <button type="button" id="detailTextSmaller" class="btn btn-secondary btn-sm" aria-label="Decrease ticket detail text size">A−</button>
+        <button type="button" id="detailTextLarger" class="btn btn-secondary btn-sm" aria-label="Increase ticket detail text size">A+</button>
       </div>
 
       <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
@@ -629,6 +632,19 @@
       }, currentAgent.name);
       openWorkModal(ticket.id);
       render();
+    });
+
+    const modalBody = document.getElementById("workModalBody");
+    modalBody.style.fontSize = `${detailTextScale}%`;
+
+    document.getElementById("detailTextSmaller").addEventListener("click", () => {
+      detailTextScale = Math.max(85, detailTextScale - 10);
+      modalBody.style.fontSize = `${detailTextScale}%`;
+    });
+
+    document.getElementById("detailTextLarger").addEventListener("click", () => {
+      detailTextScale = Math.min(130, detailTextScale + 10);
+      modalBody.style.fontSize = `${detailTextScale}%`;
     });
 
     document.getElementById("copyTicketDetails").addEventListener("click", async () => {
