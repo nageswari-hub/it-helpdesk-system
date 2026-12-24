@@ -719,6 +719,31 @@
     }
   });
 
+  const ticketsToolbar = statusFilter.parentElement;
+  const exportJsonBtn = document.createElement("button");
+  exportJsonBtn.type = "button";
+  exportJsonBtn.className = "btn btn-secondary btn-sm";
+  exportJsonBtn.textContent = "Export JSON";
+  exportJsonBtn.addEventListener("click", () => {
+    const myTickets = load().tickets.filter(t => t.createdById === currentUserId);
+    const blob = new Blob([JSON.stringify(myTickets, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `my-tickets-${currentUserId}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  const printTicketsBtn = document.createElement("button");
+  printTicketsBtn.type = "button";
+  printTicketsBtn.className = "btn btn-secondary btn-sm";
+  printTicketsBtn.textContent = "Print";
+  printTicketsBtn.addEventListener("click", () => window.print());
+
+  ticketsToolbar.appendChild(exportJsonBtn);
+  ticketsToolbar.appendChild(printTicketsBtn);
+
   window.addEventListener("storage", render);
   render();
 })();

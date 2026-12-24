@@ -146,6 +146,7 @@
   font-weight: 600;
 }
 
+<<<<<<< Updated upstream
 .row-unread {
   background: #eff6ff !important;
 }
@@ -161,5 +162,25 @@
   font-weight: 700;
   background: var(--primary);
   color: #fff;
+=======
+@media print {
+  .topbar,
+  aside.card,
+  .page-header .toolbar,
+  .card-header .toolbar,
+  .modal-backdrop,
+  .ticket-table th:last-child,
+  .ticket-table td:last-child {
+    display: none !important;
+  }
+
+  .grid-2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+  }
+>>>>>>> Stashed changes
 }
 
