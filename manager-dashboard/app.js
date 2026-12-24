@@ -245,6 +245,94 @@
     `;
   }
 
+  function formatDuration(ms) {
+    const absMins = Math.max(1, Math.round(Math.abs(ms) / 60000));
+    const hrs = Math.floor(absMins / 60);
+    const mins = absMins % 60;
+    if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+    if (hrs > 0) return `${hrs}h`;
+    return `${mins}m`;
+  }
+
+  function renderSlaAlerts(tickets, policies) {
+    const el = document.getElementById("slaAlertBanner");
+    if (!el) return;
+
+    const nowMs = Date.now();
+    const twoHoursMs = 2 * 3600000;
+    const breached = [];
+    const atRisk = [];
+
+    tickets.forEach(t => {
+      if (t.status === "Resolved" || t.status === "Closed") return;
+      const policy = policies && policies[t.priority];
+      if (!policy || typeof policy.resolutionHours !== "number") return;
+      const createdMs = t.createdAt ? Date.parse(t.createdAt) : NaN;
+      if (Number.isNaN(createdMs)) return;
+
+      const deadlineMs = createdMs + policy.resolutionHours * 3600000;
+      const remainingMs = deadlineMs - nowMs;
+
+      if (remainingMs < 0) {
+        breached.push({ ticket: t, remainingMs });
+      } else if (remainingMs <= twoHoursMs) {
+        atRisk.push({ ticket: t, remainingMs });
+      }
+    });
+
+    if (!breached.length && !atRisk.length) {
+      el.innerHTML = `<div class="sla-alert-empty">No SLA alerts: all filtered active tickets are within SLA targets.</div>`;
+      return;
+    }
+
+    const renderGroup = (title, items, cls, isBreached) => {
+      if (!items.length) return "";
+      const rows = items.map(({ ticket, remainingMs }) => {
+        const timeText = isBreached
+          ? `${formatDuration(remainingMs)} overdue`
+          : `${formatDuration(remainingMs)} remaining`;
+        return `
+          <div class="sla-alert-item">
+            <div class="sla-alert-meta">
+              <span class="sla-alert-title">${escapeHtml(ticket.id)} — ${escapeHtml(ticket.title)}</span>
+              <span class="sla-alert-sub">Priority: ${escapeHtml(ticket.priority)} • ${escapeHtml(timeText)}</span>
+            </div>
+            <button type="button" class="sla-locate-btn" data-locate-ticket="${escapeHtml(ticket.id)}" aria-label="Locate ticket ${escapeHtml(ticket.id)} in table">Locate</button>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="sla-alert-group ${cls}" role="region" aria-label="${escapeHtml(title)}">
+          <div class="sla-alert-header">
+            <span>${escapeHtml(title)}</span>
+            <span>${items.length}</span>
+          </div>
+          <div class="sla-alert-list">${rows}</div>
+        </div>
+      `;
+    };
+
+    el.innerHTML = `
+      <div class="sla-alert-grid">
+        ${renderGroup("SLA Breached", breached, "breached", true)}
+        ${renderGroup("SLA At Risk (≤ 2h)", atRisk, "at-risk", false)}
+      </div>
+    `;
+
+    el.querySelectorAll("[data-locate-ticket]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.locateTicket;
+        const row = document.querySelector(`#managerTicketsBody tr[data-ticket-id="${id}"]`);
+        if (row) {
+          row.scrollIntoView({ behavior: "smooth", block: "center" });
+          row.classList.add("ticket-row-highlight");
+          setTimeout(() => row.classList.remove("ticket-row-highlight"), 2000);
+        }
+      });
+    });
+  }
+
   function renderKpis(tickets, policies) {
     const total = tickets.length;
     const breached = tickets.filter(t => isSlaBreached(t, policies)).length;
@@ -327,7 +415,7 @@
     tbody.innerHTML = tickets.map(t => {
       const breached = isSlaBreached(t, data.slaPolicies);
       return `
-        <tr>
+        <tr data-ticket-id="${escapeHtml(t.id)}">
           <td>
             <strong>${escapeHtml(t.id)}</strong><br />
             <span class="muted">${escapeHtml(t.title)}</span>
@@ -395,6 +483,7 @@
     renderCategoryDropdown(data);
     const tickets = getFilteredTickets(data);
 
+    renderSlaAlerts(tickets, data.slaPolicies);
     renderKpis(tickets, data.slaPolicies);
     renderStatusDistribution(tickets);
     renderVolumeResolutionChart(tickets, timeWindowFilter.value);
