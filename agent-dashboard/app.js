@@ -90,6 +90,7 @@
   }
 
   let activeAgentId = "u3";
+  let activeTicketId = null;
   let currentTab = "ALL";
   let currentView = "table";
   let currentDensity = "comfortable";
@@ -412,6 +413,7 @@
     bindRowActionHandlers(tbody, data);
     bindSelectionHandlers(tbody, sorted);
     applyColumnVisibility();
+    updateActiveTicketHighlight();
   }
 
   function applyColumnVisibility() {
@@ -470,6 +472,7 @@
     bindRowActionHandlers(kanbanBoard, data);
     bindKanbanDragAndDrop(kanbanBoard, data);
     bindSelectionHandlers(kanbanBoard, sorted);
+    updateActiveTicketHighlight();
   }
 
   function bindKanbanDragAndDrop(board, data) {
@@ -538,7 +541,21 @@
     });
   }
 
+  function updateActiveTicketHighlight() {
+    document.querySelectorAll("[data-ticket-id]").forEach(el => {
+      const isMatch = activeTicketId && el.dataset.ticketId === activeTicketId;
+      el.classList.toggle("is-active-ticket", Boolean(isMatch));
+      if (isMatch) {
+        el.setAttribute("aria-current", "true");
+      } else {
+        el.removeAttribute("aria-current");
+      }
+    });
+  }
+
   function openWorkModal(ticketId) {
+    activeTicketId = ticketId;
+    updateActiveTicketHighlight();
     const data = load();
     const ticket = data.tickets.find(t => t.id === ticketId);
     const currentAgent = data.users.find(u => u.id === activeAgentId);
@@ -1159,6 +1176,8 @@
       return;
     }
     e.preventDefault();
+    activeTicketId = null;
+    updateActiveTicketHighlight();
     setReadingMode(false);
     setModalFullscreen(false);
     workModal.classList.remove("open");
