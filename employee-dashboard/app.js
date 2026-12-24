@@ -232,7 +232,73 @@
     `;
   }
 
+  const LAST_SEEN_KEY = "employee_last_seen_v1";
+  const notifBellBtn = document.getElementById("notifBellBtn");
+  const notifPanel = document.getElementById("notifPanel");
+  const notifCountEl = document.getElementById("notifCount");
+  const notifListEl = document.getElementById("notifList");
+
+  function loadLastSeen() {
+    try {
+      return JSON.parse(localStorage.getItem(LAST_SEEN_KEY) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function markTicketSeen(ticketId) {
+    const seen = loadLastSeen();
+    seen[`${currentUserId}:${ticketId}`] = Date.now();
+    localStorage.setItem(LAST_SEEN_KEY, JSON.stringify(seen));
+  }
+
+  function getUnreadUpdates(myTickets) {
+    const seen = loadLastSeen();
+    return myTickets.filter(t => {
+      const lastSeen = seen[`${currentUserId}:${t.id}`] || 0;
+      const publicReplies = t.comments.filter(c => !c.internal && c.role !== "Employee");
+      const latestAgentReply = publicReplies[publicReplies.length - 1];
+      const latestAgentTime = latestAgentReply ? new Date(latestAgentReply.createdAt).getTime() : 0;
+      const statusUpdatedTime = t.status !== "Open" ? new Date(t.updatedAt).getTime() : 0;
+      return Math.max(latestAgentTime, statusUpdatedTime) > lastSeen;
+    });
+  }
+
+  function renderNotifications(myTickets) {
+    const unread = getUnreadUpdates(myTickets);
+    notifCountEl.textContent = String(unread.length);
+    notifBellBtn.className = `btn btn-sm ${unread.length ? "btn-primary" : "btn-secondary"}`;
+
+    if (!unread.length) {
+      notifListEl.innerHTML = `<div class="muted">You're all caught up!</div>`;
+      return;
+    }
+
+    notifListEl.innerHTML = unread.map(t => {
+      const publicReplies = t.comments.filter(c => !c.internal && c.role !== "Employee");
+      const lastReply = publicReplies[publicReplies.length - 1];
+      const msg = lastReply ? `${lastReply.author}: "${lastReply.text.slice(0, 55)}"` : `Status updated to ${t.status}`;
+      return `
+        <div class="comment-item" style="cursor:pointer;" data-notif-ticket="${t.id}">
+          <div class="comment-meta">
+            <strong>${escapeHtml(t.id)}</strong>
+            <span>${formatTimeAgo(t.updatedAt)}</span>
+          </div>
+          <div style="font-size:0.8rem;">${escapeHtml(msg)}</div>
+        </div>
+      `;
+    }).join("");
+
+    notifListEl.querySelectorAll("[data-notif-ticket]").forEach(item => {
+      item.addEventListener("click", () => {
+        notifPanel.style.display = "none";
+        openTicketDetail(item.dataset.notifTicket);
+      });
+    });
+  }
+
   function openTicketDetail(ticketId) {
+    markTicketSeen(ticketId);
     selectedTicketId = ticketId;
     const data = load();
     const ticket = data.tickets.find(t => t.id === ticketId);
@@ -357,6 +423,7 @@
     renderKpis(myTickets);
     renderTable(myTickets);
     renderKb(data);
+    renderNotifications(myTickets);
   }
 
   employeeSelect.addEventListener("change", () => {
@@ -604,6 +671,22 @@
     resetCreateFormState();
     createModal.classList.remove("open");
     render();
+  });
+
+  notifBellBtn.addEventListener("click", () => {
+    notifPanel.style.display = notifPanel.style.display === "none" ? "block" : "none";
+  });
+
+  document.getElementById("markAllReadBtn").addEventListener("click", () => {
+    const myTickets = load().tickets.filter(t => t.createdById === currentUserId);
+    myTickets.forEach(t => markTicketSeen(t.id));
+    render();
+  });
+
+  document.addEventListener("click", e => {
+    if (!notifPanel.contains(e.target) && !notifBellBtn.contains(e.target)) {
+      notifPanel.style.display = "none";
+    }
   });
 
   window.addEventListener("storage", render);
