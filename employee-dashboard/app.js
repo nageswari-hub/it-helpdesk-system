@@ -73,15 +73,37 @@
     `;
   }
 
+  const PRIORITY_WEIGHT = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+  const STATUS_ORDER = { Open: 1, "In Progress": 2, "Waiting on User": 3, Resolved: 4, Closed: 5 };
+
+  let sortState = { field: "updated", dir: "desc" };
+  const sortSelect = document.getElementById("sortSelect");
+
+  function sortTickets(list) {
+    const dir = sortState.dir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortState.field === "priority") {
+        return ((PRIORITY_WEIGHT[a.priority] || 0) - (PRIORITY_WEIGHT[b.priority] || 0)) * dir;
+      }
+      if (sortState.field === "status") {
+        return ((STATUS_ORDER[a.status] || 99) - (STATUS_ORDER[b.status] || 99)) * dir;
+      }
+      if (sortState.field === "created") {
+        return (new Date(a.createdAt) - new Date(b.createdAt)) * dir;
+      }
+      return (new Date(a.updatedAt) - new Date(b.updatedAt)) * dir;
+    });
+  }
+
   function renderTable(myTickets) {
     const query = searchInput.value.trim().toLowerCase();
     const status = statusFilter.value;
 
-    const filtered = myTickets.filter(t => {
+    const filtered = sortTickets(myTickets.filter(t => {
       const matchesStatus = status === "ALL" || t.status === status;
       const matchesQuery = !query || t.title.toLowerCase().includes(query) || t.id.toLowerCase().includes(query);
       return matchesStatus && matchesQuery;
-    });
+    }));
 
     const tbody = document.getElementById("ticketsTableBody");
     if (!filtered.length) {
@@ -257,6 +279,20 @@
   });
   searchInput.addEventListener("input", render);
   statusFilter.addEventListener("change", render);
+  sortSelect.addEventListener("change", () => {
+    const [field, dir] = sortSelect.value.split("-");
+    sortState = { field, dir };
+    render();
+  });
+  document.querySelectorAll("[data-sort-col]").forEach(th => {
+    th.addEventListener("click", () => {
+      const col = th.dataset.sortCol;
+      sortState = sortState.field === col
+        ? { field: col, dir: sortState.dir === "desc" ? "asc" : "desc" }
+        : { field: col, dir: col === "status" ? "asc" : "desc" };
+      render();
+    });
+  });
   kbSearch.addEventListener("input", () => renderKb(load()));
 
   const titleInput = document.getElementById("ticketTitle");
