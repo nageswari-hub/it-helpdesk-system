@@ -74,6 +74,7 @@
   let activeAgentId = "u3";
   let currentTab = "ALL";
   let currentView = "table";
+  let currentDensity = "comfortable";
   let isDragUpdating = false;
   let isBulkUpdating = false;
   const selectedTicketIds = new Set();
@@ -116,6 +117,7 @@
   const clearBulkSelectionBtn = document.getElementById("clearBulkSelectionBtn");
   const selectAllTickets = document.getElementById("selectAllTickets");
   const tableWrap = document.querySelector(".table-wrap");
+  const queueCard = tableWrap ? tableWrap.closest(".card") : null;
   const kanbanBoard = document.getElementById("agentKanbanBoard");
   const workModal = document.getElementById("workModal");
 
@@ -776,6 +778,18 @@
       }
     });
   }
+
+  document.querySelectorAll("#densityToggle [data-density]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentDensity = btn.dataset.density;
+      document.querySelectorAll("#densityToggle [data-density]").forEach(b => {
+        b.className = b.dataset.density === currentDensity ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+      });
+      if (queueCard) {
+        queueCard.classList.toggle("queue-compact", currentDensity === "compact");
+      }
+    });
+  });
 
   document.querySelectorAll("#viewToggle [data-view]").forEach(btn => {
     btn.addEventListener("click", () => {
