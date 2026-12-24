@@ -32,6 +32,14 @@
       : UNKNOWN_PRIORITY_RANK;
   }
 
+  function getDescriptionStats(text) {
+    const raw = typeof text === "string" ? text : "";
+    const trimmed = raw.trim();
+    const words = trimmed ? trimmed.split(/\s+/).length : 0;
+    const chars = Array.from(raw).length;
+    return { words, chars };
+  }
+
   function renderRelativeTimestamp(iso) {
     if (!iso) return "";
     const date = new Date(iso);
@@ -547,6 +555,7 @@
       <div id="detailSectionSummary"></div>
       <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • ${formatTimeAgo(ticket.createdAt)}</p>
       <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)}</p>
+      <div class="muted" style="font-size:0.78rem; margin:-0.6rem 0 0.85rem;" aria-label="Description length">${(() => { const s = getDescriptionStats(ticket.description); return `${s.words} word(s) • ${s.chars} character(s)`; })()}</div>
 
       <div class="form-row">
         <div class="form-group">
