@@ -801,6 +801,22 @@
     render();
   });
   agentSearch.addEventListener("input", render);
+  agentSearch.addEventListener("keydown", e => {
+    if (e.key === "Escape" && agentSearch.value !== "") {
+      agentSearch.value = "";
+      render();
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const active = document.activeElement;
+    const tag = active && active.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (active && active.isContentEditable)) {
+      return;
+    }
+    e.preventDefault();
+    agentSearch.focus();
+  });
   statusFilter.addEventListener("change", render);
   priorityFilter.addEventListener("change", render);
   categoryFilter.addEventListener("change", render);
