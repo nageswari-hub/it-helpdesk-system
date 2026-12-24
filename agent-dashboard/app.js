@@ -456,6 +456,14 @@
           </select>
         </div>
         <div class="form-group">
+          <label for="kbSearch">Insert Knowledge Base Article</label>
+          <input type="text" id="kbSearch" placeholder="Search KB articles by title or category..." style="margin-bottom:0.4rem;" />
+          <select id="kbSelect">
+            <option value="">-- Select a KB article --</option>
+            ${(Array.isArray(data.kbArticles) ? data.kbArticles : []).map(kb => `<option value="${escapeHtml(kb.id)}">${escapeHtml(kb.title)} (${escapeHtml(kb.category)})</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group">
           <label for="agentNoteText">Reply or Internal Note</label>
           <textarea id="agentNoteText" rows="3" required placeholder="Type response to employee or internal troubleshooting note..."></textarea>
         </div>
@@ -501,6 +509,43 @@
       } else {
         noteEl.value = template;
       }
+      noteEl.focus();
+    });
+
+    const kbArticles = Array.isArray(data.kbArticles) ? data.kbArticles : [];
+    const kbSearchEl = document.getElementById("kbSearch");
+    const kbSelectEl = document.getElementById("kbSelect");
+
+    kbSearchEl.addEventListener("input", () => {
+      const q = kbSearchEl.value.trim().toLowerCase();
+      const matches = kbArticles.filter(kb =>
+        !q ||
+        (kb.title && kb.title.toLowerCase().includes(q)) ||
+        (kb.category && kb.category.toLowerCase().includes(q)) ||
+        (kb.solution && kb.solution.toLowerCase().includes(q))
+      );
+      kbSelectEl.innerHTML = matches.length
+        ? `<option value="">-- Select a KB article --</option>` +
+          matches.map(kb => `<option value="${escapeHtml(kb.id)}">${escapeHtml(kb.title)} (${escapeHtml(kb.category)})</option>`).join("")
+        : `<option value="">-- No matching articles --</option>`;
+    });
+
+    kbSelectEl.addEventListener("change", () => {
+      if (!kbSelectEl.value) return;
+      const article = kbArticles.find(kb => kb.id === kbSelectEl.value);
+      if (!article) return;
+      const snippetParts = [`KB: ${article.title}`];
+      if (article.url) snippetParts.push(article.url);
+      else if (article.solution) snippetParts.push(article.solution);
+      const snippet = snippetParts.join("\n");
+
+      const noteEl = document.getElementById("agentNoteText");
+      if (noteEl.value.trim()) {
+        noteEl.value = `${noteEl.value.trimEnd()}\n\n${snippet}`;
+      } else {
+        noteEl.value = snippet;
+      }
+      kbSelectEl.value = "";
       noteEl.focus();
     });
 
