@@ -98,9 +98,12 @@
         <td>${escapeHtml(u.department)}</td>
         <td>${u.active ? `<span class="badge badge-resolved">Active</span>` : `<span class="badge badge-closed">Disabled</span>`}</td>
         <td>
-          <button class="btn btn-secondary btn-sm" data-toggle-user="${u.id}">
-            ${u.active ? "Disable" : "Enable"}
-          </button>
+          <div class="toolbar">
+            <button class="btn btn-secondary btn-sm" data-edit-user="${u.id}">Edit</button>
+            <button class="btn btn-secondary btn-sm" data-toggle-user="${u.id}">
+              ${u.active ? "Disable" : "Enable"}
+            </button>
+          </div>
         </td>
       </tr>
     `).join("");
@@ -116,6 +119,10 @@
           render();
         }
       });
+    });
+
+    tbody.querySelectorAll("[data-edit-user]").forEach(btn => {
+      btn.addEventListener("click", () => openEditUserModal(btn.dataset.editUser));
     });
 
     tbody.querySelectorAll("[data-toggle-user]").forEach(btn => {
@@ -183,6 +190,65 @@
     render();
   });
 
+  const userFormError = document.getElementById("userFormError");
+  const editUserModal = document.getElementById("editUserModal");
+  const editUserError = document.getElementById("editUserError");
+
+  function isDuplicateEmail(users, email, excludeUserId) {
+    const normalized = email.trim().toLowerCase();
+    return users.some(u => u.id !== excludeUserId && u.email.trim().toLowerCase() === normalized);
+  }
+
+  function openEditUserModal(userId) {
+    const data = load();
+    const user = data.users.find(u => u.id === userId);
+    if (!user) return;
+    document.getElementById("editUserId").value = user.id;
+    document.getElementById("editUserName").value = user.name;
+    document.getElementById("editUserEmail").value = user.email;
+    document.getElementById("editUserRole").value = user.role;
+    document.getElementById("editUserDept").value = user.department;
+    editUserError.style.display = "none";
+    editUserModal.classList.add("open");
+  }
+
+  document.getElementById("closeEditUserModal").addEventListener("click", () => {
+    editUserModal.classList.remove("open");
+  });
+
+  document.getElementById("editUserForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const data = load();
+    const userId = document.getElementById("editUserId").value;
+    const name = document.getElementById("editUserName").value.trim();
+    const email = document.getElementById("editUserEmail").value.trim();
+    const role = document.getElementById("editUserRole").value;
+    const department = document.getElementById("editUserDept").value.trim();
+
+    if (!name || !email || !department) {
+      editUserError.textContent = "Name, email, and department are required.";
+      editUserError.style.display = "block";
+      return;
+    }
+    if (isDuplicateEmail(data.users, email, userId)) {
+      editUserError.textContent = `Another user already uses "${email}".`;
+      editUserError.style.display = "block";
+      return;
+    }
+
+    const user = data.users.find(u => u.id === userId);
+    if (user) {
+      user.name = name;
+      user.email = email;
+      user.role = role;
+      user.department = department;
+      addAudit(data, "System Admin", `Updated profile for ${name} (${email})`);
+      save(data);
+    }
+    editUserModal.classList.remove("open");
+    render();
+  });
+
   document.getElementById("userForm").addEventListener("submit", e => {
     e.preventDefault();
     const data = load();
@@ -190,6 +256,12 @@
     const email = document.getElementById("userEmail").value.trim();
     const role = document.getElementById("userRole").value;
     const department = document.getElementById("userDept").value.trim();
+    if (isDuplicateEmail(data.users, email, null)) {
+      userFormError.textContent = `Cannot add user: "${email}" is already registered.`;
+      userFormError.style.display = "block";
+      return;
+    }
+    userFormError.style.display = "none";
     data.users.push({
       id: "u" + Date.now(),
       name,
