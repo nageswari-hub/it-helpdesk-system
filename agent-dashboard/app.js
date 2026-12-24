@@ -1077,8 +1077,27 @@
     assigneeFilter.value = "ALL";
     render();
   });
+  const toggleReadingModeBtn = document.getElementById("toggleReadingMode");
   const toggleModalFullscreenBtn = document.getElementById("toggleModalFullscreen");
   const workModalDialog = workModal ? workModal.querySelector(".modal") : null;
+
+  function setReadingMode(enabled) {
+    if (!workModalDialog || !toggleReadingModeBtn) return;
+    workModalDialog.classList.toggle("reading-mode", enabled);
+    toggleReadingModeBtn.setAttribute("aria-pressed", String(enabled));
+    toggleReadingModeBtn.textContent = enabled ? "Exit Reading Mode" : "Reading Mode";
+    toggleReadingModeBtn.setAttribute(
+      "aria-label",
+      enabled ? "Exit reading mode" : "Enable reading mode"
+    );
+  }
+
+  if (toggleReadingModeBtn) {
+    toggleReadingModeBtn.addEventListener("click", () => {
+      const isReading = workModalDialog && workModalDialog.classList.contains("reading-mode");
+      setReadingMode(!isReading);
+    });
+  }
 
   function setModalFullscreen(expanded) {
     if (!workModalDialog || !toggleModalFullscreenBtn) return;
@@ -1098,6 +1117,7 @@
   }
 
   document.getElementById("closeWorkModal").addEventListener("click", () => {
+    setReadingMode(false);
     setModalFullscreen(false);
     workModal.classList.remove("open");
   });
