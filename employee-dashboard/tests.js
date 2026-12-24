@@ -107,4 +107,65 @@ function runUnitTests() {
   console.log("PR #25 Unit Tests PASSED (5/5 suites).");
 }
 
+function runE2eFlowTests() {
+  const Store = loadStoreSandbox();
+
+  // 1. Raise ticket with attachment metadata
+  const created = Store.createTicket({
+    title: "Monitor flickers on docking station",
+    description: "External Dell monitor goes black every few minutes over USB-C.",
+    category: "Hardware",
+    priority: "High",
+    createdById: "u1"
+  });
+  assert.ok(created && created.id.startsWith("TKT-"), "Created ticket should receive TKT- ID");
+  assert.strictEqual(created.status, "Open");
+
+  Store.patch(d => {
+    const t = d.tickets.find(x => x.id === created.id);
+    if (t) t.attachment = { name: "display-log.txt", size: 1024, type: "text/plain", textPreview: "ERR_DP_LINK" };
+  });
+
+  // 2. Agent claims, adds internal note + public reply, then resolves
+  Store.updateTicket(created.id, { assignedToId: "u3", status: "In Progress" }, "Rohan Verma");
+  Store.addComment(created.id, { author: "Rohan Verma", role: "Support Agent", text: "Internal: check USB-C firmware", internal: true });
+  Store.addComment(created.id, { author: "Rohan Verma", role: "Support Agent", text: "Please try the updated DisplayLink driver.", internal: false });
+
+  let current = Store.load().tickets.find(t => t.id === created.id);
+  const employeeVisibleComments = current.comments.filter(c => !c.internal);
+  assert.strictEqual(current.comments.length, 2);
+  assert.strictEqual(employeeVisibleComments.length, 1, "Employee view must hide internal agent notes");
+
+  // 3. Employee replies -> Resolve -> Reopen
+  Store.addComment(created.id, { author: "Aarav Sharma", role: "Employee", text: "Tried driver, still flickering.", internal: false });
+  Store.updateTicket(created.id, { status: "Resolved" }, "Rohan Verma");
+  current = Store.load().tickets.find(t => t.id === created.id);
+  assert.strictEqual(current.status, "Resolved");
+  assert.ok(current.resolvedAt, "resolvedAt should be set when resolved");
+
+  Store.updateTicket(created.id, { status: "Open" }, "Aarav Sharma");
+  current = Store.load().tickets.find(t => t.id === created.id);
+  assert.strictEqual(current.status, "Open");
+  assert.strictEqual(current.resolvedAt, null, "resolvedAt must clear when reopened");
+
+  // 4. Final Resolve -> Rate 5 stars + CSAT feedback
+  Store.updateTicket(created.id, { status: "Resolved" }, "Rohan Verma");
+  Store.updateTicket(created.id, { rating: 5 }, "Aarav Sharma");
+  Store.patch(d => {
+    const t = d.tickets.find(x => x.id === created.id);
+    if (t) t.ratingComment = "Quick and helpful troubleshooting!";
+  }, "Aarav Sharma", `Submitted CSAT feedback on ${created.id}`);
+
+  const finalState = Store.load();
+  const finalTicket = finalState.tickets.find(t => t.id === created.id);
+  assert.strictEqual(finalTicket.status, "Resolved");
+  assert.strictEqual(finalTicket.rating, 5);
+  assert.strictEqual(finalTicket.ratingComment, "Quick and helpful troubleshooting!");
+  assert.strictEqual(finalTicket.attachment.name, "display-log.txt");
+  assert.ok(finalState.auditLogs.some(a => a.action.includes(created.id)), "Audit trail should record ticket lifecycle");
+
+  console.log("PR #26 E2E Flow Tests PASSED (Raise -> Reply -> Reopen -> Rate).");
+}
+
 runUnitTests();
+runE2eFlowTests();
