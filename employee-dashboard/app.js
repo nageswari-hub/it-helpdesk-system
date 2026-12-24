@@ -14,6 +14,8 @@
 
   const toastStack = document.createElement("div");
   toastStack.className = "toast-stack";
+  toastStack.setAttribute("role", "status");
+  toastStack.setAttribute("aria-live", "polite");
   document.body.appendChild(toastStack);
 
   function showToast(message, type = "success") {
@@ -24,7 +26,6 @@
     setTimeout(() => el.remove(), 3000);
   }
 
-<<<<<<< Updated upstream
   const safeHtml = str =>
     escapeHtml(str == null ? "" : str).replace(/'/g, "&#39;");
 
@@ -33,28 +34,24 @@
     return /^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : "";
   }
 
-<<<<<<< HEAD
-=======
->>>>>>> Stashed changes
-=======
   let lastTriggerEl = null;
 
   function openModal(modal, focusTarget) {
     lastTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
     if (focusTarget) setTimeout(() => focusTarget.focus(), 0);
   }
 
   function closeModal(modal) {
     if (!modal.classList.contains("open")) return;
     modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
     if (lastTriggerEl && document.contains(lastTriggerEl)) {
       lastTriggerEl.focus();
       lastTriggerEl = null;
     }
   }
-
->>>>>>> ee0340108c86e5b8ec433dd302dc91570bd2380c
   let currentUserId = "u1";
   let selectedTicketId = null;
 
