@@ -52,9 +52,41 @@
     }).join("");
   }
 
+  const userSearchInput = document.getElementById("userSearchInput");
+  const userRoleFilter = document.getElementById("userRoleFilter");
+  const userStatusFilter = document.getElementById("userStatusFilter");
+  const userFilterCount = document.getElementById("userFilterCount");
+
   function renderUsers(data) {
+    const query = (userSearchInput.value || "").trim().toLowerCase();
+    const roleFilter = userRoleFilter.value;
+    const statusFilter = userStatusFilter.value;
+
+    const filteredUsers = data.users.filter(u => {
+      const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "ACTIVE" && u.active) ||
+        (statusFilter === "DISABLED" && !u.active);
+      const matchesQuery =
+        !query ||
+        u.name.toLowerCase().includes(query) ||
+        u.email.toLowerCase().includes(query) ||
+        u.department.toLowerCase().includes(query);
+      return matchesRole && matchesStatus && matchesQuery;
+    });
+
+    if (userFilterCount) {
+      userFilterCount.textContent = `Showing ${filteredUsers.length} of ${data.users.length}`;
+    }
+
     const tbody = document.getElementById("usersTableBody");
-    tbody.innerHTML = data.users.map(u => `
+    if (!filteredUsers.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No users match your search or role filters.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filteredUsers.map(u => `
       <tr>
         <td><strong>${escapeHtml(u.name)}</strong></td>
         <td class="muted">${escapeHtml(u.email)}</td>
@@ -176,6 +208,10 @@
     reset();
     render();
   });
+
+  userSearchInput.addEventListener("input", () => renderUsers(load()));
+  userRoleFilter.addEventListener("change", () => renderUsers(load()));
+  userStatusFilter.addEventListener("change", () => renderUsers(load()));
 
   window.addEventListener("storage", render);
   render();

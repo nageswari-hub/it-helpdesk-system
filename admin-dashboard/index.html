@@ -84,6 +84,24 @@
           <button type="submit" class="btn btn-primary btn-sm">+ Add User</button>
         </form>
       </div>
+      <div class="card-body" style="padding:0.75rem 1.2rem; border-bottom:1px solid var(--border); background:var(--surface-alt);">
+        <div class="toolbar">
+          <input type="text" id="userSearchInput" placeholder="Search name, email, or department..." style="flex:1; min-width:200px;" />
+          <select id="userRoleFilter" aria-label="Filter users by role">
+            <option value="ALL">All Roles</option>
+            <option value="Employee">Employee</option>
+            <option value="Support Agent">Support Agent</option>
+            <option value="IT Manager">IT Manager</option>
+            <option value="System Admin">System Admin</option>
+          </select>
+          <select id="userStatusFilter" aria-label="Filter users by status">
+            <option value="ALL">All Statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="DISABLED">Disabled</option>
+          </select>
+          <span id="userFilterCount" class="muted"></span>
+        </div>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
