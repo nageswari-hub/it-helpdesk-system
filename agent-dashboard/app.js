@@ -874,12 +874,56 @@
     });
   }
 
+  function renderActiveFilterChips(data) {
+    const container = document.getElementById("activeFilterChips");
+    if (!container) return;
+
+    const chips = [];
+    const q = agentSearch.value.trim();
+    if (q) chips.push({ key: "search", label: `Search: "${q}"` });
+    if (statusFilter.value !== "ALL") chips.push({ key: "status", label: `Status: ${statusFilter.value}` });
+    if (priorityFilter.value !== "ALL") chips.push({ key: "priority", label: `Priority: ${priorityFilter.value}` });
+    if (categoryFilter.value !== "ALL") chips.push({ key: "category", label: `Category: ${categoryFilter.value}` });
+    if (assigneeFilter.value !== "ALL") {
+      let assigneeLabel = "Unassigned";
+      if (assigneeFilter.value !== "UNASSIGNED") {
+        const agent = (Array.isArray(data && data.users) ? data.users : []).find(u => u.id === assigneeFilter.value);
+        assigneeLabel = agent ? agent.name : assigneeFilter.value;
+      }
+      chips.push({ key: "assignee", label: `Assignee: ${assigneeLabel}` });
+    }
+
+    if (!chips.length) {
+      container.style.display = "none";
+      container.innerHTML = "";
+      return;
+    }
+
+    container.style.display = "flex";
+    container.innerHTML = chips
+      .map(c => `<button type="button" class="btn btn-secondary btn-sm" data-clear-filter="${c.key}" aria-label="Remove ${escapeHtml(c.label)} filter">${escapeHtml(c.label)} ✕</button>`)
+      .join("");
+
+    container.querySelectorAll("[data-clear-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.clearFilter;
+        if (key === "search") agentSearch.value = "";
+        else if (key === "status") statusFilter.value = "ALL";
+        else if (key === "priority") priorityFilter.value = "ALL";
+        else if (key === "category") categoryFilter.value = "ALL";
+        else if (key === "assignee") assigneeFilter.value = "ALL";
+        render();
+      });
+    });
+  }
+
   function render() {
     const data = load();
     renderAgentSelect(data);
     renderKpis(data);
     renderTabCounts(data);
     renderFilterOptions(data);
+    renderActiveFilterChips(data);
     if (currentView === "kanban") {
       if (tableWrap) tableWrap.style.display = "none";
       if (kanbanBoard) kanbanBoard.style.display = "grid";
