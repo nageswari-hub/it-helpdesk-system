@@ -52,6 +52,7 @@
       lastTriggerEl = null;
     }
   }
+
   let currentUserId = "u1";
   let selectedTicketId = null;
 
