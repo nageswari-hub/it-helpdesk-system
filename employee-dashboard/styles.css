@@ -146,3 +146,20 @@
   font-weight: 600;
 }
 
+.row-unread {
+  background: #eff6ff !important;
+}
+
+.unread-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.35rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--primary);
+  color: #fff;
+}
+
