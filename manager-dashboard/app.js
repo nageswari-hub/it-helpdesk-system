@@ -378,6 +378,20 @@
     }).join("");
   }
 
+  function renderDepartmentChart(data, tickets) {
+    const users = Array.isArray(data && data.users) ? data.users : [];
+    const userDeptMap = new Map(users.map(u => [u.id, u.department]));
+    const deptCounts = new Map();
+
+    tickets.forEach(t => {
+      const dept = (t.createdById && userDeptMap.get(t.createdById)) || "Unknown Department";
+      deptCounts.set(dept, (deptCounts.get(dept) || 0) + 1);
+    });
+
+    const sorted = [...deptCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    renderBarChart("departmentChart", sorted, tickets.length, "#0d9488");
+  }
+
   function renderWorkload(data, tickets) {
     const users = Array.isArray(data && data.users) ? data.users : [];
     const agents = users.filter(u => u.role === "Support Agent");
@@ -494,6 +508,7 @@
     const prioCounts = ["Critical", "High", "Medium", "Low"].map(p => [p, tickets.filter(t => t.priority === p).length]);
     renderBarChart("priorityChart", prioCounts, tickets.length, "#d97706");
 
+    renderDepartmentChart(data, tickets);
     renderWorkload(data, tickets);
     renderTicketsTable(data, tickets);
   }
