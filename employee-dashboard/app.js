@@ -12,6 +12,18 @@
   const updateTicket = (...args) => Service.updateTicket(...args);
   const addComment = (...args) => Service.addComment(...args);
 
+  const toastStack = document.createElement("div");
+  toastStack.className = "toast-stack";
+  document.body.appendChild(toastStack);
+
+  function showToast(message, type = "success") {
+    const el = document.createElement("div");
+    el.className = `toast toast-${type}`;
+    el.textContent = message;
+    toastStack.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
   let currentUserId = "u1";
   let selectedTicketId = null;
 
@@ -385,20 +397,30 @@
       e.preventDefault();
       const user = data.users.find(u => u.id === currentUserId);
       const text = document.getElementById("replyText").value;
-      await addComment(ticket.id, { author: user.name, role: user.role, text, internal: false });
-      if (ticket.status === "Waiting on User") {
-        await updateTicket(ticket.id, { status: "In Progress" }, user.name);
+      try {
+        await addComment(ticket.id, { author: user.name, role: user.role, text, internal: false });
+        if (ticket.status === "Waiting on User") {
+          await updateTicket(ticket.id, { status: "In Progress" }, user.name);
+        }
+        openTicketDetail(ticket.id);
+        render();
+        showToast("Reply sent.");
+      } catch (err) {
+        showToast("Failed to send reply.", "error");
       }
-      openTicketDetail(ticket.id);
-      render();
     });
 
     document.querySelectorAll("[data-rate]").forEach(btn => {
       btn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
-        await updateTicket(ticket.id, { rating: Number(btn.dataset.rate) }, user.name);
-        openTicketDetail(ticket.id);
-        render();
+        try {
+          await updateTicket(ticket.id, { rating: Number(btn.dataset.rate) }, user.name);
+          openTicketDetail(ticket.id);
+          render();
+          showToast(`Rated ${btn.dataset.rate} ★.`);
+        } catch (err) {
+          showToast("Could not save rating.", "error");
+        }
       });
     });
 
@@ -407,12 +429,17 @@
       saveCommentBtn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
         const commentVal = document.getElementById("ratingCommentInput").value.trim();
-        await patch(d => {
-          const t = d.tickets.find(x => x.id === ticket.id);
-          if (t) t.ratingComment = commentVal;
-        }, user.name, `Submitted CSAT feedback on ${ticket.id}`);
-        openTicketDetail(ticket.id);
-        render();
+        try {
+          await patch(d => {
+            const t = d.tickets.find(x => x.id === ticket.id);
+            if (t) t.ratingComment = commentVal;
+          }, user.name, `Submitted CSAT feedback on ${ticket.id}`);
+          openTicketDetail(ticket.id);
+          render();
+          showToast("Feedback saved.");
+        } catch (err) {
+          showToast("Could not save feedback.", "error");
+        }
       });
     }
 
@@ -420,9 +447,14 @@
     if (reopenBtn) {
       reopenBtn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
-        await updateTicket(ticket.id, { status: "Open" }, user.name);
-        openTicketDetail(ticket.id);
-        render();
+        try {
+          await updateTicket(ticket.id, { status: "Open" }, user.name);
+          openTicketDetail(ticket.id);
+          render();
+          showToast(`${ticket.id} reopened.`);
+        } catch (err) {
+          showToast("Failed to reopen ticket.", "error");
+        }
       });
     }
 
@@ -683,25 +715,30 @@
     e.preventDefault();
     if (!validateTicketForm()) return;
 
-    const created = await createTicket({
-      title: titleInput.value.trim(),
-      category: categorySelect.value,
-      priority: prioritySelect.value,
-      description: descInput.value.trim(),
-      createdById: currentUserId
-    });
-    if (pendingAttachment && created) {
-      const attachmentCopy = pendingAttachment;
-      await patch(d => {
-        const target = d.tickets.find(t => t.id === created.id);
-        if (target) target.attachment = attachmentCopy;
+    try {
+      const created = await createTicket({
+        title: titleInput.value.trim(),
+        category: categorySelect.value,
+        priority: prioritySelect.value,
+        description: descInput.value.trim(),
+        createdById: currentUserId
       });
+      if (pendingAttachment && created) {
+        const attachmentCopy = pendingAttachment;
+        await patch(d => {
+          const target = d.tickets.find(t => t.id === created.id);
+          if (target) target.attachment = attachmentCopy;
+        });
+      }
+      clearDraft();
+      e.target.reset();
+      resetCreateFormState();
+      createModal.classList.remove("open");
+      render();
+      showToast(`Ticket ${created.id} submitted.`);
+    } catch (err) {
+      showToast("Failed to submit ticket.", "error");
     }
-    clearDraft();
-    e.target.reset();
-    resetCreateFormState();
-    createModal.classList.remove("open");
-    render();
   });
 
   notifBellBtn.addEventListener("click", () => {

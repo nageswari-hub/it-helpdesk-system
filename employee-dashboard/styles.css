@@ -146,7 +146,6 @@
   font-weight: 600;
 }
 
-<<<<<<< Updated upstream
 .row-unread {
   background: #eff6ff !important;
 }
@@ -162,7 +161,8 @@
   font-weight: 700;
   background: var(--primary);
   color: #fff;
-=======
+}
+
 @media print {
   .topbar,
   aside.card,
@@ -181,6 +181,28 @@
   .card {
     box-shadow: none !important;
   }
->>>>>>> Stashed changes
 }
+
+.toast-stack {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 60;
+}
+
+.toast {
+  padding: 0.65rem 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+  background: #0f172a;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+}
+
+.toast-success { background: var(--success); }
+.toast-error { background: var(--danger); }
 
