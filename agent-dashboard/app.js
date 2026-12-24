@@ -43,6 +43,23 @@
     return detailDateFormatter.format(date);
   }
 
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    if (!ok) throw new Error("Copy failed");
+  }
+
   function renderRelativeTimestamp(iso) {
     if (!iso) return "";
     const date = new Date(iso);
@@ -555,8 +572,12 @@
         <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="agentCommentForm">Reply</button>
       </nav>
       <div id="detailSectionSummary"></div>
-      <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • <span title="${escapeHtml(ticket.createdAt || "")}">${escapeHtml(formatLocalizedDateTime(ticket.createdAt) || formatTimeAgo(ticket.createdAt))}</span></p>
-      <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)}</p>
+      <p class="muted" style="margin-bottom:0.6rem;">
+        Ticket <strong>${escapeHtml(ticket.id)}</strong> <button type="button" class="btn btn-secondary btn-sm" data-copy-field="id" aria-label="Copy ticket ID" style="padding:0.1rem 0.35rem; font-size:0.75rem;">Copy ID</button>
+        • Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> <button type="button" class="btn btn-secondary btn-sm" data-copy-field="requester" aria-label="Copy requester name" style="padding:0.1rem 0.35rem; font-size:0.75rem;">Copy</button>
+        • <span title="${escapeHtml(ticket.createdAt || "")}">${escapeHtml(formatLocalizedDateTime(ticket.createdAt) || formatTimeAgo(ticket.createdAt))}</span>
+      </p>
+      <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)} <button type="button" class="btn btn-secondary btn-sm" data-copy-field="description" aria-label="Copy ticket description" style="padding:0.1rem 0.35rem; font-size:0.75rem; margin-left:0.35rem;">Copy</button></p>
 
       <div class="form-row">
         <div class="form-group">
@@ -674,6 +695,28 @@
       modalBody.style.fontSize = `${detailTextScale}%`;
     });
 
+    modalBody.querySelectorAll("[data-copy-field]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const field = btn.dataset.copyField;
+        const fieldMap = {
+          id: { label: "Ticket ID", value: ticket.id },
+          requester: { label: "Requester", value: ticket.createdByName },
+          description: { label: "Description", value: ticket.description }
+        };
+        const entry = fieldMap[field];
+        if (!entry || !entry.value) {
+          showActionFeedback("Nothing to copy for this field.", true);
+          return;
+        }
+        try {
+          await copyTextToClipboard(String(entry.value));
+          showActionFeedback(`Copied ${entry.label} to clipboard.`);
+        } catch (err) {
+          showActionFeedback(`Failed to copy ${entry.label}.`, true);
+        }
+      });
+    });
+
     document.getElementById("copyTicketDetails").addEventListener("click", async () => {
       const summary = [
         `ID: ${ticket.id}`,
@@ -688,20 +731,7 @@
       ].join("\n");
 
       try {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          await navigator.clipboard.writeText(summary);
-        } else {
-          const ta = document.createElement("textarea");
-          ta.value = summary;
-          ta.setAttribute("readonly", "");
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          const ok = document.execCommand("copy");
-          document.body.removeChild(ta);
-          if (!ok) throw new Error("Copy failed");
-        }
+        await copyTextToClipboard(summary);
         showActionFeedback(`Copied details for ${ticket.id} to clipboard.`);
       } catch (err) {
         showActionFeedback(`Failed to copy details for ${ticket.id}.`, true);
