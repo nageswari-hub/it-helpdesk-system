@@ -212,10 +212,23 @@
 
   const titleInput = document.getElementById("ticketTitle");
   const descInput = document.getElementById("ticketDescription");
+  const prioritySelect = document.getElementById("ticketPriority");
+  const slaPreviewBadge = document.getElementById("slaPreviewBadge");
   const titleCounter = document.getElementById("titleCounter");
   const descCounter = document.getElementById("descCounter");
   const titleError = document.getElementById("titleError");
   const descError = document.getElementById("descError");
+
+  function updateSlaPreview() {
+    const policies = load().slaPolicies || {};
+    const prio = prioritySelect.value;
+    const rule = policies[prio];
+    if (!rule) {
+      slaPreviewBadge.innerHTML = "";
+      return;
+    }
+    slaPreviewBadge.innerHTML = `<span class="badge ${priorityBadgeClass(prio)}">SLA Target: ${rule.responseHours}h response / ${rule.resolutionHours}h resolution</span>`;
+  }
 
   function updateCounters() {
     titleCounter.textContent = `${titleInput.value.length} / 100`;
@@ -250,7 +263,10 @@
     titleError.style.display = "none";
     descError.style.display = "none";
     updateCounters();
+    updateSlaPreview();
   }
+
+  prioritySelect.addEventListener("change", updateSlaPreview);
 
   titleInput.addEventListener("input", () => {
     updateCounters();
