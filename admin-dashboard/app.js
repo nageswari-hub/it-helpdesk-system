@@ -1,5 +1,6 @@
 (function () {
-  const { load, save, reset, addAudit, formatTimeAgo, escapeHtml } = window.HelpdeskStore;
+  const { load, save, reset, patch, addAudit, formatTimeAgo, escapeHtml } = window.HelpdeskStore;
+  const SUPPORT_GROUPS = ["L1 Desk", "Network", "Hardware", "Security"];
 
   function renderKpis(data) {
     const activeUsers = data.users.filter(u => u.active).length;
@@ -72,7 +73,8 @@
         !query ||
         u.name.toLowerCase().includes(query) ||
         u.email.toLowerCase().includes(query) ||
-        u.department.toLowerCase().includes(query);
+        u.department.toLowerCase().includes(query) ||
+        (u.supportGroup || "").toLowerCase().includes(query);
       return matchesRole && matchesStatus && matchesQuery;
     });
 
@@ -97,7 +99,15 @@
             ${["Employee", "Support Agent", "IT Manager", "System Admin"].map(r => `<option value="${r}" ${u.role === r ? "selected" : ""}>${r}</option>`).join("")}
           </select>
         </td>
-        <td>${escapeHtml(u.department)}</td>
+        <td>
+          <div>${escapeHtml(u.department)}</div>
+          ${u.role === "Support Agent" ? `
+            <select data-group-user="${u.id}" aria-label="Support group for ${escapeHtml(u.name)}" style="margin-top:0.3rem; font-size:0.78rem; padding:0.2rem 0.45rem;">
+              <option value="">No Group</option>
+              ${SUPPORT_GROUPS.map(g => `<option value="${g}" ${u.supportGroup === g ? "selected" : ""}>${g}</option>`).join("")}
+            </select>
+          ` : ""}
+        </td>
         <td>${u.active ? `<span class="badge badge-resolved">Active</span>` : `<span class="badge badge-closed">Disabled</span>`}</td>
         <td>
           <div class="toolbar">
@@ -121,6 +131,20 @@
           save(fresh);
           render();
         }
+      });
+    });
+
+    tbody.querySelectorAll("[data-group-user]").forEach(sel => {
+      sel.addEventListener("change", () => {
+        const groupVal = sel.value;
+        patch(d => {
+          const user = d.users.find(u => u.id === sel.dataset.groupUser);
+          if (user) {
+            user.supportGroup = groupVal || null;
+            addAudit(d, "System Admin", `Assigned ${user.name} to ${groupVal || "No Support Group"}`);
+          }
+        });
+        render();
       });
     });
 
@@ -153,6 +177,33 @@
     });
   }
 
+  const ROLE_MATRIX = [
+    ["Raise & Track Own Tickets", true, true, true, true],
+    ["View Self-Help Knowledge Base", true, true, true, true],
+    ["Claim & Resolve Support Queue", false, true, true, false],
+    ["Post Internal Agent Notes", false, true, true, false],
+    ["Reassign & Escalate Tickets", false, false, true, false],
+    ["Export SLA & Workload Reports", false, false, true, true],
+    ["Manage Users, Categories & SLAs", false, false, false, true]
+  ];
+
+  function renderPermissionsMatrix() {
+    const tbody = document.getElementById("permissionsMatrixBody");
+    if (!tbody) return;
+    const cell = allowed => allowed
+      ? `<span class="perm-yes" aria-label="Allowed">✓ Allowed</span>`
+      : `<span class="perm-no" aria-label="Not allowed">—</span>`;
+    tbody.innerHTML = ROLE_MATRIX.map(([cap, emp, ag, mgr, adm]) => `
+      <tr>
+        <td><strong>${escapeHtml(cap)}</strong></td>
+        <td>${cell(emp)}</td>
+        <td>${cell(ag)}</td>
+        <td>${cell(mgr)}</td>
+        <td>${cell(adm)}</td>
+      </tr>
+    `).join("");
+  }
+
   function renderAudit(data) {
     const container = document.getElementById("auditList");
     container.innerHTML = data.auditLogs.slice(0, 15).map(a => `
@@ -172,6 +223,7 @@
     renderCategories(data);
     renderSla(data);
     renderUsers(data);
+    renderPermissionsMatrix();
     renderAudit(data);
   }
 
