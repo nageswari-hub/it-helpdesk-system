@@ -31,6 +31,15 @@
       : UNKNOWN_PRIORITY_RANK;
   }
 
+  function renderRelativeTimestamp(iso) {
+    if (!iso) return "";
+    const date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) return "";
+    const exact = date.toLocaleString();
+    const rel = formatTimeAgo(iso);
+    return `<span class="muted" style="font-size:0.78rem; margin-left:4px;" title="${escapeHtml(exact)}" aria-label="Created ${escapeHtml(exact)}">• ${escapeHtml(rel)}</span>`;
+  }
+
   function getSlaState(ticket, policies) {
     if (!ticket || ticket.status === "Resolved" || ticket.status === "Closed") {
       return { text: "SLA Met", cls: "badge-resolved" };
@@ -368,6 +377,7 @@
           <td>
             <strong>${escapeHtml(t.id)}</strong>
             <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}" style="margin-left:4px;">${escapeHtml(sla.text)}</span>
+            ${renderRelativeTimestamp(t.createdAt)}
             <br /><span class="muted">${escapeHtml(t.title)}</span>
           </td>
           <td data-col="requester">${escapeHtml(t.createdByName)}</td>
@@ -427,7 +437,7 @@
                   <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}">${escapeHtml(sla.text)}</span>
                 </div>
                 <div style="font-size:0.9rem; font-weight:500;">${escapeHtml(t.title)}</div>
-                <div class="muted" style="font-size:0.8rem;">${escapeHtml(t.createdByName)} • ${escapeHtml(t.category)}</div>
+                <div class="muted" style="font-size:0.8rem;">${escapeHtml(t.createdByName)} • ${escapeHtml(t.category)}${renderRelativeTimestamp(t.createdAt)}</div>
                 <div style="display:flex; gap:0.35rem; flex-wrap:wrap; align-items:center;">
                   <span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span>
                   ${renderAssigneeCell(t)}
