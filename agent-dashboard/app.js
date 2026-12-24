@@ -84,6 +84,17 @@
   const queueActionFeedback = document.getElementById("queueActionFeedback");
   const workModal = document.getElementById("workModal");
 
+  function renderAssigneeCell(ticket) {
+    if (!ticket || !ticket.assignedToId) {
+      return `<span class="muted" title="Unassigned ticket" aria-label="Unassigned ticket">Unassigned</span>`;
+    }
+    const name = ticket.assignedToName || "Unknown Agent";
+    if (ticket.assignedToId === activeAgentId) {
+      return `<span class="badge badge-resolved" title="Assigned to you (${escapeHtml(name)})" aria-label="Assigned to you: ${escapeHtml(name)}">You (${escapeHtml(name)})</span>`;
+    }
+    return `<span class="badge prio-high" title="Assigned to another agent: ${escapeHtml(name)}" aria-label="Assigned to another agent: ${escapeHtml(name)}">🔒 ${escapeHtml(name)}</span>`;
+  }
+
   let feedbackTimer = null;
 
   function showActionFeedback(message, isError = false) {
@@ -187,7 +198,7 @@
           <td>${escapeHtml(t.category)}</td>
           <td><span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span></td>
           <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
-          <td>${escapeHtml(t.assignedToName)}</td>
+          <td>${renderAssigneeCell(t)}</td>
           <td>
             <div class="toolbar" style="flex-wrap:wrap; gap:0.35rem;">
               ${!t.assignedToId ? `<button class="btn btn-primary btn-sm" data-claim="${escapeHtml(t.id)}">Claim</button>` : ""}
