@@ -31,6 +31,46 @@
       : UNKNOWN_PRIORITY_RANK;
   }
 
+  function getSlaState(ticket, policies) {
+    if (!ticket || ticket.status === "Resolved" || ticket.status === "Closed") {
+      return { text: "SLA Met", cls: "badge-resolved" };
+    }
+    const rule = policies && policies[ticket.priority];
+    const createdMs = new Date(ticket.createdAt).getTime();
+    if (!rule || !Number.isFinite(createdMs) || !Number.isFinite(rule.resolutionHours)) {
+      return { text: "SLA N/A", cls: "prio-low" };
+    }
+
+    const deadlineMs = createdMs + rule.resolutionHours * 3600000;
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) {
+      return { text: "SLA Breached", cls: "prio-critical" };
+    }
+
+    const totalMins = Math.ceil(remainingMs / 60000);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    const label = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+
+    if (totalMins <= 60) {
+      return { text: `SLA ${label}`, cls: "prio-high" };
+    }
+    return { text: `SLA ${label}`, cls: "badge-resolved" };
+  }
+
+  function updateSlaCountdowns() {
+    const data = load();
+    const tickets = Array.isArray(data && data.tickets) ? data.tickets : [];
+    const byId = new Map(tickets.map(t => [t.id, t]));
+    document.querySelectorAll("[data-sla-ticket]").forEach(el => {
+      const ticket = byId.get(el.dataset.slaTicket);
+      if (!ticket) return;
+      const sla = getSlaState(ticket, data.slaPolicies);
+      el.textContent = sla.text;
+      el.className = `badge ${sla.cls}`;
+    });
+  }
+
   let activeAgentId = "u3";
   let currentTab = "ALL";
 
@@ -121,12 +161,12 @@
     }
 
     tbody.innerHTML = sorted.map(t => {
-      const breached = isSlaBreached(t, data.slaPolicies);
+      const sla = getSlaState(t, data.slaPolicies);
       return `
         <tr>
           <td>
             <strong>${escapeHtml(t.id)}</strong>
-            ${breached ? `<span class="badge prio-critical" style="margin-left:4px;">SLA Breach</span>` : ""}
+            <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}" style="margin-left:4px;">${escapeHtml(sla.text)}</span>
             <br /><span class="muted">${escapeHtml(t.title)}</span>
           </td>
           <td>${escapeHtml(t.createdByName)}</td>
@@ -329,4 +369,5 @@
   window.addEventListener("storage", render);
 
   render();
+  setInterval(updateSlaCountdowns, 30000);
 })();
