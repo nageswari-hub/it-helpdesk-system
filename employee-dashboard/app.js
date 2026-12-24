@@ -392,15 +392,10 @@
       </form>
     `;
 
-    document.getElementById("replyForm").addEventListener("submit", e => {
+    document.getElementById("replyForm").addEventListener("submit", async e => {
       e.preventDefault();
       const user = data.users.find(u => u.id === currentUserId);
       const text = document.getElementById("replyText").value;
-<<<<<<< Updated upstream
-      addComment(ticket.id, { author: user.name, role: user.role, text, internal: false });
-      if (ticket.status === "Waiting on User") {
-        updateTicket(ticket.id, { status: "In Progress" }, user.name);
-=======
       try {
         await addComment(ticket.id, { author: user.name, role: user.role, text, internal: false });
         if (ticket.status === "Waiting on User") {
@@ -411,18 +406,12 @@
         showToast("Reply sent.");
       } catch (err) {
         showToast("Failed to send reply.", "error");
->>>>>>> Stashed changes
       }
     });
 
     document.querySelectorAll("[data-rate]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
-<<<<<<< Updated upstream
-        updateTicket(ticket.id, { rating: Number(btn.dataset.rate) }, user.name);
-        openTicketDetail(ticket.id);
-        render();
-=======
         try {
           await updateTicket(ticket.id, { rating: Number(btn.dataset.rate) }, user.name);
           openTicketDetail(ticket.id);
@@ -431,23 +420,14 @@
         } catch (err) {
           showToast("Could not save rating.", "error");
         }
->>>>>>> Stashed changes
       });
     });
 
     const saveCommentBtn = document.getElementById("saveRatingCommentBtn");
     if (saveCommentBtn) {
-      saveCommentBtn.addEventListener("click", () => {
+      saveCommentBtn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
         const commentVal = document.getElementById("ratingCommentInput").value.trim();
-<<<<<<< Updated upstream
-        patch(d => {
-          const t = d.tickets.find(x => x.id === ticket.id);
-          if (t) t.ratingComment = commentVal;
-        }, user.name, `Submitted CSAT feedback on ${ticket.id}`);
-        openTicketDetail(ticket.id);
-        render();
-=======
         try {
           await patch(d => {
             const t = d.tickets.find(x => x.id === ticket.id);
@@ -459,19 +439,13 @@
         } catch (err) {
           showToast("Could not save feedback.", "error");
         }
->>>>>>> Stashed changes
       });
     }
 
     const reopenBtn = document.getElementById("reopenBtn");
     if (reopenBtn) {
-      reopenBtn.addEventListener("click", () => {
+      reopenBtn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
-<<<<<<< Updated upstream
-        updateTicket(ticket.id, { status: "Open" }, user.name);
-        openTicketDetail(ticket.id);
-        render();
-=======
         try {
           await updateTicket(ticket.id, { status: "Open" }, user.name);
           openTicketDetail(ticket.id);
@@ -480,7 +454,6 @@
         } catch (err) {
           showToast("Failed to reopen ticket.", "error");
         }
->>>>>>> Stashed changes
       });
     }
 
@@ -737,24 +710,10 @@
   document.getElementById("closeCreateModal").addEventListener("click", () => createModal.classList.remove("open"));
   document.getElementById("closeDetailModal").addEventListener("click", () => detailModal.classList.remove("open"));
 
-  document.getElementById("createTicketForm").addEventListener("submit", e => {
+  document.getElementById("createTicketForm").addEventListener("submit", async e => {
     e.preventDefault();
     if (!validateTicketForm()) return;
 
-<<<<<<< Updated upstream
-    const created = createTicket({
-      title: titleInput.value.trim(),
-      category: categorySelect.value,
-      priority: prioritySelect.value,
-      description: descInput.value.trim(),
-      createdById: currentUserId
-    });
-    if (pendingAttachment && created) {
-      const attachmentCopy = pendingAttachment;
-      patch(d => {
-        const target = d.tickets.find(t => t.id === created.id);
-        if (target) target.attachment = attachmentCopy;
-=======
     try {
       const created = await createTicket({
         title: titleInput.value.trim(),
@@ -762,7 +721,6 @@
         priority: prioritySelect.value,
         description: descInput.value.trim(),
         createdById: currentUserId
->>>>>>> Stashed changes
       });
       if (pendingAttachment && created) {
         const attachmentCopy = pendingAttachment;
