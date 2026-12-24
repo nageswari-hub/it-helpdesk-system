@@ -86,9 +86,11 @@
       return;
     }
 
-    tbody.innerHTML = filteredUsers.map(u => `
+    tbody.innerHTML = filteredUsers.map(u => {
+      const openCount = data.tickets.filter(t => t.assignedToId === u.id && t.status !== "Resolved" && t.status !== "Closed").length;
+      return `
       <tr>
-        <td><strong>${escapeHtml(u.name)}</strong></td>
+        <td><strong>${escapeHtml(u.name)}</strong>${openCount ? ` <span class="badge prio-medium">${openCount} open</span>` : ""}</td>
         <td class="muted">${escapeHtml(u.email)}</td>
         <td>
           <select data-role-user="${u.id}">
@@ -106,7 +108,8 @@
           </div>
         </td>
       </tr>
-    `).join("");
+    `;
+    }).join("");
 
     tbody.querySelectorAll("[data-role-user]").forEach(sel => {
       sel.addEventListener("change", () => {
@@ -129,12 +132,23 @@
       btn.addEventListener("click", () => {
         const fresh = load();
         const user = fresh.users.find(u => u.id === btn.dataset.toggleUser);
-        if (user) {
-          user.active = !user.active;
-          addAudit(fresh, "System Admin", `${user.active ? "Enabled" : "Disabled"} user ${user.name}`);
-          save(fresh);
-          render();
+        if (!user) return;
+        if (user.active) {
+          const openAssigned = fresh.tickets.filter(
+            t => t.assignedToId === user.id && t.status !== "Resolved" && t.status !== "Closed"
+          );
+          if (openAssigned.length > 0) {
+            const ids = openAssigned.slice(0, 5).map(t => t.id).join(", ");
+            const ok = window.confirm(
+              `${user.name} still has ${openAssigned.length} open ticket(s) (${ids}). Disable account anyway?`
+            );
+            if (!ok) return;
+          }
         }
+        user.active = !user.active;
+        addAudit(fresh, "System Admin", `${user.active ? "Enabled" : "Disabled"} user ${user.name}`);
+        save(fresh);
+        render();
       });
     });
   }
