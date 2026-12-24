@@ -100,6 +100,7 @@
             <option value="DISABLED">Disabled</option>
           </select>
           <span id="userFilterCount" class="muted"></span>
+          <button type="button" id="openCsvImportBtn" class="btn btn-secondary btn-sm">Bulk CSV Import</button>
         </div>
         <small id="userFormError" class="muted" style="color:var(--danger); display:none; margin-top:0.4rem;"></small>
       </div>
@@ -116,6 +117,28 @@
             </tr>
           </thead>
           <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Role Permissions Matrix -->
+    <section class="card">
+      <div class="card-header">
+        <h3>Role Permissions Matrix</h3>
+        <span class="muted">Reference capability comparison across all 4 system roles</span>
+      </div>
+      <div class="table-wrap">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>Employee</th>
+              <th>Support Agent</th>
+              <th>IT Manager</th>
+              <th>System Admin</th>
+            </tr>
+          </thead>
+          <tbody id="permissionsMatrixBody"></tbody>
         </table>
       </div>
     </section>
@@ -167,6 +190,33 @@
             <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk CSV User Import Modal -->
+  <div class="modal-backdrop" id="csvImportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Bulk User CSV Import</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeCsvImportModal">Close</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="margin-bottom:0.65rem;">
+          Format: <code>name,email,role,department</code> (Roles: Employee, Support Agent, IT Manager, System Admin)
+        </p>
+        <div class="toolbar" style="margin-bottom:0.75rem;">
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+          <button type="button" id="loadSampleCsvBtn" class="btn btn-secondary btn-sm">Load Sample CSV</button>
+        </div>
+        <div class="form-group">
+          <label for="csvTextInput">Or Paste CSV Rows</label>
+          <textarea id="csvTextInput" rows="4" placeholder="name,email,role,department&#10;Kiran Rao,kiran@company.com,Employee,Sales"></textarea>
+        </div>
+        <div id="csvPreviewBox" style="margin-bottom:0.85rem;"></div>
+        <div class="toolbar" style="justify-content:flex-end;">
+          <button type="button" id="confirmCsvImportBtn" class="btn btn-primary btn-sm" disabled>Import Valid Users</button>
+        </div>
       </div>
     </div>
   </div>
