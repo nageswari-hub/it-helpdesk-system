@@ -256,6 +256,25 @@
     updateBulkBar(visibleTickets);
   }
 
+  function getTabTickets(data) {
+    const tickets = Array.isArray(data && data.tickets) ? data.tickets : [];
+    return tickets.filter(t => {
+      if (currentTab === "ALL" && t.status === "Resolved") return false;
+      if (currentTab === "MINE" && (t.assignedToId !== activeAgentId || t.status === "Resolved")) return false;
+      if (currentTab === "UNASSIGNED" && (t.assignedToId !== null || t.status === "Resolved")) return false;
+      if (currentTab === "RESOLVED" && t.status !== "Resolved") return false;
+      return true;
+    });
+  }
+
+  function renderQueueResultSummary(data) {
+    const summaryEl = document.getElementById("queueResultSummary");
+    if (!summaryEl) return;
+    const tabTotal = getTabTickets(data).length;
+    const visibleCount = getFilteredSortedTickets(data).length;
+    summaryEl.textContent = `Showing ${visibleCount} of ${tabTotal} ticket${tabTotal === 1 ? "" : "s"}`;
+  }
+
   function getFilteredSortedTickets(data) {
     const q = agentSearch.value.trim().toLowerCase();
     const status = statusFilter.value;
@@ -939,6 +958,7 @@
     renderTabCounts(data);
     renderFilterOptions(data);
     renderActiveFilterChips(data);
+    renderQueueResultSummary(data);
     if (currentView === "kanban") {
       if (tableWrap) tableWrap.style.display = "none";
       if (kanbanBoard) kanbanBoard.style.display = "grid";
