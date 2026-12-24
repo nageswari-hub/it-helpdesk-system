@@ -1,3 +1,4 @@
+
 (function () {
   const {
     load,
@@ -29,35 +30,6 @@
     return Object.prototype.hasOwnProperty.call(PRIORITY_RANK, priority)
       ? PRIORITY_RANK[priority]
       : UNKNOWN_PRIORITY_RANK;
-  }
-
-  const detailDateFormatter = new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short"
-  });
-
-  function formatLocalizedDateTime(iso) {
-    if (!iso) return "";
-    const date = new Date(iso);
-    if (!Number.isFinite(date.getTime())) return "";
-    return detailDateFormatter.format(date);
-  }
-
-  async function copyTextToClipboard(text) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    if (!ok) throw new Error("Copy failed");
   }
 
   function renderRelativeTimestamp(iso) {
@@ -114,6 +86,7 @@
   let currentView = "table";
   let currentDensity = "comfortable";
   let detailTextScale = 100;
+  const detailSectionsOpen = { activity: true, reply: true };
   const visibleColumns = {
     requester: true,
     category: true,
@@ -572,12 +545,8 @@
         <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="agentCommentForm">Reply</button>
       </nav>
       <div id="detailSectionSummary"></div>
-      <p class="muted" style="margin-bottom:0.6rem;">
-        Ticket <strong>${escapeHtml(ticket.id)}</strong> <button type="button" class="btn btn-secondary btn-sm" data-copy-field="id" aria-label="Copy ticket ID" style="padding:0.1rem 0.35rem; font-size:0.75rem;">Copy ID</button>
-        • Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> <button type="button" class="btn btn-secondary btn-sm" data-copy-field="requester" aria-label="Copy requester name" style="padding:0.1rem 0.35rem; font-size:0.75rem;">Copy</button>
-        • <span title="${escapeHtml(ticket.createdAt || "")}">${escapeHtml(formatLocalizedDateTime(ticket.createdAt) || formatTimeAgo(ticket.createdAt))}</span>
-      </p>
-      <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)} <button type="button" class="btn btn-secondary btn-sm" data-copy-field="description" aria-label="Copy ticket description" style="padding:0.1rem 0.35rem; font-size:0.75rem; margin-left:0.35rem;">Copy</button></p>
+      <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • ${formatTimeAgo(ticket.createdAt)}</p>
+      <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)}</p>
 
       <div class="form-row">
         <div class="form-group">
@@ -612,20 +581,27 @@
 
       <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
 
-      <h4 style="font-size:0.9rem; margin-bottom:0.5rem;">Activity &amp; Notes (${ticket.comments.length})</h4>
-      <div style="margin-bottom:0.85rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <h4 style="font-size:0.9rem; margin:0;">Activity &amp; Notes (${ticket.comments.length})</h4>
+        <button type="button" class="btn btn-secondary btn-sm" data-toggle-section="activity" aria-expanded="${detailSectionsOpen.activity}" aria-controls="detailSectionActivity">${detailSectionsOpen.activity ? "Collapse" : "Expand"}</button>
+      </div>
+      <div id="detailSectionActivity" style="margin-bottom:0.85rem; ${detailSectionsOpen.activity ? "" : "display:none;"}">
         ${ticket.comments.length ? ticket.comments.map(c => `
           <div class="comment-item ${c.internal ? "internal" : ""}">
             <div class="comment-meta">
               <strong>${escapeHtml(c.author)} ${c.internal ? "(Internal Note)" : `(${escapeHtml(c.role)})`}</strong>
-              <span title="${escapeHtml(c.createdAt || "")}">${escapeHtml(formatLocalizedDateTime(c.createdAt) || formatTimeAgo(c.createdAt))}</span>
+              <span>${formatTimeAgo(c.createdAt)}</span>
             </div>
             <div>${escapeHtml(c.text)}</div>
           </div>
         `).join("") : `<p class="muted">No comments or notes yet.</p>`}
       </div>
 
-      <form id="agentCommentForm">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <h4 style="font-size:0.9rem; margin:0;">Add Reply or Internal Note</h4>
+        <button type="button" class="btn btn-secondary btn-sm" data-toggle-section="reply" aria-expanded="${detailSectionsOpen.reply}" aria-controls="agentCommentForm">${detailSectionsOpen.reply ? "Collapse" : "Expand"}</button>
+      </div>
+      <form id="agentCommentForm" style="${detailSectionsOpen.reply ? "" : "display:none;"}">
         <div class="form-group">
           <label for="cannedSelect">Quick Canned Response</label>
           <select id="cannedSelect">
@@ -676,6 +652,22 @@
     const modalBody = document.getElementById("workModalBody");
     modalBody.style.fontSize = `${detailTextScale}%`;
 
+    modalBody.querySelectorAll("[data-toggle-section]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.toggleSection;
+        detailSectionsOpen[key] = !detailSectionsOpen[key];
+        const isOpen = detailSectionsOpen[key];
+        btn.setAttribute("aria-expanded", String(isOpen));
+        btn.textContent = isOpen ? "Collapse" : "Expand";
+        const target = key === "activity"
+          ? document.getElementById("detailSectionActivity")
+          : document.getElementById("agentCommentForm");
+        if (target) {
+          target.style.display = isOpen ? "" : "none";
+        }
+      });
+    });
+
     modalBody.querySelectorAll("[data-scroll-section]").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = document.getElementById(btn.dataset.scrollSection);
@@ -695,28 +687,6 @@
       modalBody.style.fontSize = `${detailTextScale}%`;
     });
 
-    modalBody.querySelectorAll("[data-copy-field]").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const field = btn.dataset.copyField;
-        const fieldMap = {
-          id: { label: "Ticket ID", value: ticket.id },
-          requester: { label: "Requester", value: ticket.createdByName },
-          description: { label: "Description", value: ticket.description }
-        };
-        const entry = fieldMap[field];
-        if (!entry || !entry.value) {
-          showActionFeedback("Nothing to copy for this field.", true);
-          return;
-        }
-        try {
-          await copyTextToClipboard(String(entry.value));
-          showActionFeedback(`Copied ${entry.label} to clipboard.`);
-        } catch (err) {
-          showActionFeedback(`Failed to copy ${entry.label}.`, true);
-        }
-      });
-    });
-
     document.getElementById("copyTicketDetails").addEventListener("click", async () => {
       const summary = [
         `ID: ${ticket.id}`,
@@ -731,7 +701,20 @@
       ].join("\n");
 
       try {
-        await copyTextToClipboard(summary);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(summary);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = summary;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          if (!ok) throw new Error("Copy failed");
+        }
         showActionFeedback(`Copied details for ${ticket.id} to clipboard.`);
       } catch (err) {
         showActionFeedback(`Failed to copy details for ${ticket.id}.`, true);
@@ -1077,27 +1060,8 @@
     assigneeFilter.value = "ALL";
     render();
   });
-  const toggleReadingModeBtn = document.getElementById("toggleReadingMode");
   const toggleModalFullscreenBtn = document.getElementById("toggleModalFullscreen");
   const workModalDialog = workModal ? workModal.querySelector(".modal") : null;
-
-  function setReadingMode(enabled) {
-    if (!workModalDialog || !toggleReadingModeBtn) return;
-    workModalDialog.classList.toggle("reading-mode", enabled);
-    toggleReadingModeBtn.setAttribute("aria-pressed", String(enabled));
-    toggleReadingModeBtn.textContent = enabled ? "Exit Reading Mode" : "Reading Mode";
-    toggleReadingModeBtn.setAttribute(
-      "aria-label",
-      enabled ? "Exit reading mode" : "Enable reading mode"
-    );
-  }
-
-  if (toggleReadingModeBtn) {
-    toggleReadingModeBtn.addEventListener("click", () => {
-      const isReading = workModalDialog && workModalDialog.classList.contains("reading-mode");
-      setReadingMode(!isReading);
-    });
-  }
 
   function setModalFullscreen(expanded) {
     if (!workModalDialog || !toggleModalFullscreenBtn) return;
@@ -1117,7 +1081,6 @@
   }
 
   document.getElementById("closeWorkModal").addEventListener("click", () => {
-    setReadingMode(false);
     setModalFullscreen(false);
     workModal.classList.remove("open");
   });
