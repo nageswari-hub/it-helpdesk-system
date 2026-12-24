@@ -101,6 +101,7 @@
           </select>
           <span id="userFilterCount" class="muted"></span>
         </div>
+        <small id="userFormError" class="muted" style="color:var(--danger); display:none; margin-top:0.4rem;"></small>
       </div>
       <div class="table-wrap">
         <table>
@@ -127,6 +128,48 @@
       <div class="card-body" id="auditList"></div>
     </section>
   </main>
+
+  <!-- Edit User Profile Modal -->
+  <div class="modal-backdrop" id="editUserModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Edit User Profile</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeEditUserModal">Close</button>
+      </div>
+      <div class="modal-body">
+        <form id="editUserForm">
+          <input type="hidden" id="editUserId" />
+          <div class="form-group">
+            <label for="editUserName">Full Name</label>
+            <input type="text" id="editUserName" required />
+          </div>
+          <div class="form-group">
+            <label for="editUserEmail">Email Address</label>
+            <input type="email" id="editUserEmail" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editUserRole">Role</label>
+              <select id="editUserRole">
+                <option value="Employee">Employee</option>
+                <option value="Support Agent">Support Agent</option>
+                <option value="IT Manager">IT Manager</option>
+                <option value="System Admin">System Admin</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="editUserDept">Department</label>
+              <input type="text" id="editUserDept" required />
+            </div>
+          </div>
+          <small id="editUserError" class="muted" style="color:var(--danger); display:none; margin-bottom:0.65rem;"></small>
+          <div class="toolbar" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <script src="../shared/store.js"></script>
   <script src="app.js"></script>
