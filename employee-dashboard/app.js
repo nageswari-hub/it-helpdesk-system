@@ -24,6 +24,14 @@
     setTimeout(() => el.remove(), 3000);
   }
 
+  const safeHtml = str =>
+    escapeHtml(str == null ? "" : str).replace(/'/g, "&#39;");
+
+  function safeImageDataUrl(url) {
+    if (typeof url !== "string") return "";
+    return /^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : "";
+  }
+
   let currentUserId = "u1";
   let selectedTicketId = null;
 
@@ -54,7 +62,7 @@
       currentUserId = employees[0].id;
     }
     employeeSelect.innerHTML = employees
-      .map(u => `<option value="${u.id}" ${u.id === currentUserId ? "selected" : ""}>${escapeHtml(u.name)} (${escapeHtml(u.department)})</option>`)
+      .map(u => `<option value="${safeHtml(u.id)}" ${u.id === currentUserId ? "selected" : ""}>${safeHtml(u.name)} (${safeHtml(u.department)})</option>`)
       .join("");
 
     const activeUser = employees.find(u => u.id === currentUserId);
@@ -172,7 +180,7 @@
         <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
         <td>${escapeHtml(t.assignedToName)}</td>
         <td class="muted">${formatTimeAgo(t.updatedAt)}</td>
-        <td><button class="btn btn-secondary btn-sm" data-open-id="${t.id}">View</button></td>
+        <td><button class="btn btn-secondary btn-sm" data-open-id="${safeHtml(t.id)}">View</button></td>
       </tr>
     `;
     }).join("");
@@ -214,8 +222,8 @@
             <span>${escapeHtml(a.category)}</span>
           </div>
           <p style="font-size:0.84rem; margin-bottom:0.45rem;">${escapeHtml(a.solution)}</p>
-          <button type="button" class="btn btn-sm ${voted ? "btn-primary" : "btn-secondary"}" data-kb-vote="${a.id}">
-            👍 Helpful (${count})
+          <button type="button" class="btn btn-sm ${voted ? "btn-primary" : "btn-secondary"}" data-kb-vote="${safeHtml(a.id)}">
+            👍 Helpful (${Number(count) || 0})
           </button>
         </div>
       `;
@@ -303,7 +311,7 @@
       const lastReply = publicReplies[publicReplies.length - 1];
       const msg = lastReply ? `${lastReply.author}: "${lastReply.text.slice(0, 55)}"` : `Status updated to ${t.status}`;
       return `
-        <div class="comment-item" style="cursor:pointer;" data-notif-ticket="${t.id}">
+        <div class="comment-item" style="cursor:pointer;" data-notif-ticket="${safeHtml(t.id)}">
           <div class="comment-meta">
             <strong>${escapeHtml(t.id)}</strong>
             <span>${formatTimeAgo(t.updatedAt)}</span>
@@ -364,8 +372,8 @@
             <strong>📎 ${escapeHtml(ticket.attachment.name)}</strong>
             <span>${Math.max(1, Math.round(ticket.attachment.size / 1024))} KB</span>
           </div>
-          ${ticket.attachment.type.startsWith("image/") && ticket.attachment.dataUrl
-            ? `<img src="${ticket.attachment.dataUrl}" alt="Ticket attachment" style="max-width:100%; max-height:180px; border-radius:6px; border:1px solid var(--border);" />`
+          ${ticket.attachment.type.startsWith("image/") && safeImageDataUrl(ticket.attachment.dataUrl)
+            ? `<img src="${safeImageDataUrl(ticket.attachment.dataUrl)}" alt="Ticket attachment" style="max-width:100%; max-height:180px; border-radius:6px; border:1px solid var(--border);" />`
             : ticket.attachment.textPreview
               ? `<pre style="font-size:0.76rem; white-space:pre-wrap; background:#fff; padding:0.5rem; border-radius:6px; border:1px solid var(--border);">${escapeHtml(ticket.attachment.textPreview)}</pre>`
               : ""}
@@ -536,16 +544,23 @@
     const reader = new FileReader();
     reader.onload = () => {
       const isImg = file.type.startsWith("image/");
+      const safePreviewUrl = isImg ? safeImageDataUrl(reader.result) : "";
+      if (isImg && !safePreviewUrl) {
+        pendingAttachment = null;
+        attachmentPreview.innerHTML = `<small class="muted" style="color:var(--danger);">Only PNG/JPG images are allowed.</small>`;
+        attachmentInput.value = "";
+        return;
+      }
       pendingAttachment = {
         name: file.name,
         size: file.size,
         type: file.type || "text/plain",
-        dataUrl: isImg ? reader.result : null,
+        dataUrl: isImg ? safePreviewUrl : null,
         textPreview: isImg ? null : String(reader.result || "").slice(0, 600)
       };
       attachmentPreview.innerHTML = isImg
-        ? `<img src="${pendingAttachment.dataUrl}" alt="Preview" style="max-height:90px; border-radius:6px; border:1px solid var(--border);" />`
-        : `<div class="muted">Attached log: ${escapeHtml(file.name)} (${Math.max(1, Math.round(file.size / 1024))} KB)</div>`;
+        ? `<img src="${safePreviewUrl}" alt="Preview" style="max-height:90px; border-radius:6px; border:1px solid var(--border);" />`
+        : `<div class="muted">Attached log: ${safeHtml(file.name)} (${Math.max(1, Math.round(file.size / 1024))} KB)</div>`;
     };
     if (file.type.startsWith("image/")) reader.readAsDataURL(file);
     else reader.readAsText(file);
@@ -596,7 +611,7 @@
       slaPreviewBadge.innerHTML = "";
       return;
     }
-    slaPreviewBadge.innerHTML = `<span class="badge ${priorityBadgeClass(prio)}">SLA Target: ${rule.responseHours}h response / ${rule.resolutionHours}h resolution</span>`;
+    slaPreviewBadge.innerHTML = `<span class="badge ${priorityBadgeClass(prio)}">SLA Target: ${Number(rule.responseHours) || 0}h response / ${Number(rule.resolutionHours) || 0}h resolution</span>`;
   }
 
   function updateCounters() {
