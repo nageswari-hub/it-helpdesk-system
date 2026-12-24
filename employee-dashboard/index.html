@@ -52,18 +52,24 @@
               <option value="Waiting on User">Waiting on User</option>
               <option value="Resolved">Resolved</option>
             </select>
+            <select id="sortSelect" aria-label="Sort tickets">
+              <option value="updated-desc">Sort: Recently Updated</option>
+              <option value="created-desc">Sort: Newest Created</option>
+              <option value="priority-desc">Sort: Highest Priority</option>
+              <option value="status-asc">Sort: Status</option>
+            </select>
           </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Ticket</th>
+                <th data-sort-col="created" style="cursor:pointer;">Ticket ↕</th>
                 <th>Category</th>
-                <th>Priority</th>
-                <th>Status</th>
+                <th data-sort-col="priority" style="cursor:pointer;">Priority ↕</th>
+                <th data-sort-col="status" style="cursor:pointer;">Status ↕</th>
                 <th>Assigned To</th>
-                <th>Updated</th>
+                <th data-sort-col="updated" style="cursor:pointer;">Updated ↕</th>
                 <th></th>
               </tr>
             </thead>
