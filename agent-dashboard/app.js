@@ -1082,6 +1082,20 @@
     );
   }
 
+  const printTicketDetailsBtn = document.getElementById("printTicketDetails");
+  if (printTicketDetailsBtn) {
+    printTicketDetailsBtn.addEventListener("click", () => {
+      document.body.classList.add("printing-ticket");
+      const cleanup = () => {
+        document.body.classList.remove("printing-ticket");
+        window.removeEventListener("afterprint", cleanup);
+      };
+      window.addEventListener("afterprint", cleanup);
+      window.print();
+      setTimeout(cleanup, 500);
+    });
+  }
+
   if (toggleModalFullscreenBtn) {
     toggleModalFullscreenBtn.addEventListener("click", () => {
       const isExpanded = workModalDialog && workModalDialog.classList.contains("modal-fullscreen");
