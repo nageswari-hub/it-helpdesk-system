@@ -83,6 +83,12 @@
   outline-offset: -2px;
 }
 
+#agentTableBody tr.is-active-ticket,
+.kanban-card.is-active-ticket {
+  background-color: rgba(37, 99, 235, 0.1);
+  box-shadow: inset 3px 0 0 var(--primary, #2563eb);
+}
+
 @media print {
   .topbar,
   .page-header .toolbar,
