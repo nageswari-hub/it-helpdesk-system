@@ -21,7 +21,11 @@
 
   const agentSelect = document.getElementById("agentSelect");
   const agentSearch = document.getElementById("agentSearch");
+  const statusFilter = document.getElementById("statusFilter");
   const priorityFilter = document.getElementById("priorityFilter");
+  const categoryFilter = document.getElementById("categoryFilter");
+  const assigneeFilter = document.getElementById("assigneeFilter");
+  const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const workModal = document.getElementById("workModal");
 
   function renderAgentSelect(data) {
@@ -48,16 +52,45 @@
     `;
   }
 
+  function renderFilterOptions(data) {
+    const categories = Array.isArray(data && data.categories) ? data.categories : [];
+    const currentCategory = categoryFilter.value || "ALL";
+    categoryFilter.innerHTML = [
+      `<option value="ALL">All Categories</option>`,
+      ...categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+    ].join("");
+    categoryFilter.value = categories.includes(currentCategory) ? currentCategory : "ALL";
+
+    const agents = (Array.isArray(data && data.users) ? data.users : [])
+      .filter(u => u.role === "Support Agent" && u.active);
+    const currentAssignee = assigneeFilter.value || "ALL";
+    assigneeFilter.innerHTML = [
+      `<option value="ALL">All Assignees</option>`,
+      `<option value="UNASSIGNED">Unassigned</option>`,
+      ...agents.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`)
+    ].join("");
+    const validAssignees = new Set(["ALL", "UNASSIGNED", ...agents.map(a => a.id)]);
+    assigneeFilter.value = validAssignees.has(currentAssignee) ? currentAssignee : "ALL";
+  }
+
   function renderTable(data) {
     const q = agentSearch.value.trim().toLowerCase();
+    const status = statusFilter.value;
     const prio = priorityFilter.value;
+    const category = categoryFilter.value;
+    const assignee = assigneeFilter.value;
 
-    const filtered = data.tickets.filter(t => {
+    const tickets = Array.isArray(data && data.tickets) ? data.tickets : [];
+    const filtered = tickets.filter(t => {
       if (currentTab === "ALL" && t.status === "Resolved") return false;
       if (currentTab === "MINE" && (t.assignedToId !== activeAgentId || t.status === "Resolved")) return false;
       if (currentTab === "UNASSIGNED" && (t.assignedToId !== null || t.status === "Resolved")) return false;
       if (currentTab === "RESOLVED" && t.status !== "Resolved") return false;
+      if (status !== "ALL" && t.status !== status) return false;
       if (prio !== "ALL" && t.priority !== prio) return false;
+      if (category !== "ALL" && t.category !== category) return false;
+      if (assignee === "UNASSIGNED" && t.assignedToId) return false;
+      if (assignee !== "ALL" && assignee !== "UNASSIGNED" && t.assignedToId !== assignee) return false;
       if (q && !t.title.toLowerCase().includes(q) && !t.id.toLowerCase().includes(q) && !t.createdByName.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -243,6 +276,7 @@
     renderAgentSelect(data);
     renderKpis(data);
     renderTabCounts(data);
+    renderFilterOptions(data);
     renderTable(data);
   }
 
@@ -260,7 +294,18 @@
     render();
   });
   agentSearch.addEventListener("input", render);
+  statusFilter.addEventListener("change", render);
   priorityFilter.addEventListener("change", render);
+  categoryFilter.addEventListener("change", render);
+  assigneeFilter.addEventListener("change", render);
+  resetFiltersBtn.addEventListener("click", () => {
+    agentSearch.value = "";
+    statusFilter.value = "ALL";
+    priorityFilter.value = "ALL";
+    categoryFilter.value = "ALL";
+    assigneeFilter.value = "ALL";
+    render();
+  });
   document.getElementById("closeWorkModal").addEventListener("click", () => workModal.classList.remove("open"));
   window.addEventListener("storage", render);
 

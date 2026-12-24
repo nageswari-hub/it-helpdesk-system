@@ -49,6 +49,13 @@
         </div>
         <div class="toolbar">
           <input type="text" id="agentSearch" placeholder="Search ticket, employee..." />
+          <select id="statusFilter">
+            <option value="ALL">All Statuses</option>
+            <option value="Open">Open</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Waiting on User">Waiting on User</option>
+            <option value="Resolved">Resolved</option>
+          </select>
           <select id="priorityFilter">
             <option value="ALL">All Priorities</option>
             <option value="Critical">Critical</option>
@@ -56,6 +63,13 @@
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
           </select>
+          <select id="categoryFilter">
+            <option value="ALL">All Categories</option>
+          </select>
+          <select id="assigneeFilter">
+            <option value="ALL">All Assignees</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="resetFiltersBtn">Reset Filters</button>
         </div>
       </div>
       <div class="table-wrap">
