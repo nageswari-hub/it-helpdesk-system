@@ -75,6 +75,13 @@
   let currentTab = "ALL";
   let currentView = "table";
   let currentDensity = "comfortable";
+  const visibleColumns = {
+    requester: true,
+    category: true,
+    priority: true,
+    status: true,
+    assignee: true
+  };
   let isDragUpdating = false;
   let isBulkUpdating = false;
   const selectedTicketIds = new Set();
@@ -338,8 +345,9 @@
 
     const tbody = document.getElementById("agentTableBody");
     if (!sorted.length) {
+      const colCount = 3 + Object.values(visibleColumns).filter(Boolean).length;
       const filteredEmpty = hasActiveFilters();
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${
+      tbody.innerHTML = `<tr><td colspan="${colCount}" class="empty-state">${
         filteredEmpty
           ? `No tickets match your current search or filters. <button type="button" class="btn btn-secondary btn-sm" data-empty-reset style="margin-left:0.5rem;">Reset Filters</button>`
           : "No tickets in this queue view."
@@ -362,11 +370,11 @@
             <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}" style="margin-left:4px;">${escapeHtml(sla.text)}</span>
             <br /><span class="muted">${escapeHtml(t.title)}</span>
           </td>
-          <td>${escapeHtml(t.createdByName)}</td>
-          <td>${escapeHtml(t.category)}</td>
-          <td><span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span></td>
-          <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
-          <td>${renderAssigneeCell(t)}</td>
+          <td data-col="requester">${escapeHtml(t.createdByName)}</td>
+          <td data-col="category">${escapeHtml(t.category)}</td>
+          <td data-col="priority"><span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span></td>
+          <td data-col="status"><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
+          <td data-col="assignee">${renderAssigneeCell(t)}</td>
           <td>
             <div class="toolbar" style="flex-wrap:wrap; gap:0.35rem;">
               ${!t.assignedToId ? `<button class="btn btn-primary btn-sm" data-claim="${escapeHtml(t.id)}">Claim</button>` : ""}
@@ -382,6 +390,16 @@
 
     bindRowActionHandlers(tbody, data);
     bindSelectionHandlers(tbody, sorted);
+    applyColumnVisibility();
+  }
+
+  function applyColumnVisibility() {
+    if (!tableWrap) return;
+    Object.entries(visibleColumns).forEach(([col, isVisible]) => {
+      tableWrap.querySelectorAll(`[data-col="${col}"]`).forEach(cell => {
+        cell.style.display = isVisible ? "" : "none";
+      });
+    });
   }
 
   function renderKanban(data) {
@@ -778,6 +796,16 @@
       }
     });
   }
+
+  document.querySelectorAll("#columnToggle [data-col-toggle]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      const col = cb.dataset.colToggle;
+      if (Object.prototype.hasOwnProperty.call(visibleColumns, col)) {
+        visibleColumns[col] = cb.checked;
+        applyColumnVisibility();
+      }
+    });
+  });
 
   document.querySelectorAll("#densityToggle [data-density]").forEach(btn => {
     btn.addEventListener("click", () => {

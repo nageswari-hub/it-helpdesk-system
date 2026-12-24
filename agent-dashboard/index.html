@@ -78,6 +78,13 @@
             <button type="button" class="btn btn-primary btn-sm" data-density="comfortable">Comfortable</button>
             <button type="button" class="btn btn-secondary btn-sm" data-density="compact">Compact</button>
           </div>
+          <div class="toolbar" id="columnToggle" style="gap:0.4rem; font-size:0.8rem;" aria-label="Visible columns">
+            <label><input type="checkbox" data-col-toggle="requester" checked /> Requester</label>
+            <label><input type="checkbox" data-col-toggle="category" checked /> Category</label>
+            <label><input type="checkbox" data-col-toggle="priority" checked /> Priority</label>
+            <label><input type="checkbox" data-col-toggle="status" checked /> Status</label>
+            <label><input type="checkbox" data-col-toggle="assignee" checked /> Assignee</label>
+          </div>
         </div>
       </div>
       <div id="bulkActionBar" class="toolbar" style="display:none; padding:0.5rem 1.25rem; border-bottom:1px solid var(--border, #e2e8f0); background:var(--bg, #f8fafc); flex-wrap:wrap; gap:0.5rem; align-items:center;">
@@ -102,11 +109,11 @@
             <tr>
               <th style="width:32px;"><input type="checkbox" id="selectAllTickets" aria-label="Select all visible tickets" /></th>
               <th>Ticket</th>
-              <th>Requester</th>
-              <th>Category</th>
-              <th>Priority</th>
-              <th>Status</th>
-              <th>Assignee</th>
+              <th data-col="requester">Requester</th>
+              <th data-col="category">Category</th>
+              <th data-col="priority">Priority</th>
+              <th data-col="status">Status</th>
+              <th data-col="assignee">Assignee</th>
               <th>Action</th>
             </tr>
           </thead>
