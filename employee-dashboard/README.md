@@ -31,3 +31,16 @@ node --check employee-dashboard/app.js
 node --check employee-dashboard/service.js
 node employee-dashboard/tests.js
 ```
+
+## v1.0 Release Checklist
+- [x] **PRs 01–06 (Core UX):** Validation, character counters, dynamic SLA preview, category pills, department badge, empty states, sorting, and mobile card view.
+- [x] **PRs 07–12 (Self-Service & Lifecycle):** Live KB suggestions, 4-step stepper, attachments, KB helpful counter, draft auto-save, and clone/follow-up.
+- [x] **PRs 13–18 (Notifications & API):** Notification bell, unread row badges, CSAT comment, print/JSON export, `EmployeeService` adapter, and toasts.
+- [x] **PRs 19–24 (Safety & Access):** XSS/image URL sanitization, keyboard shortcuts + focus restore, ARIA roles/alerts, disabled-account guard, pagination, and `?ticket=` deep-links.
+- [x] **PRs 25–30 (QA & Release):** Unit tests, E2E flow test, debounced filtering, documentation, responsive QA, and v1.0 demo verification.
+
+## Demo Script (Seed Verification)
+1. Open `http://localhost:3000/index.html` and click **Reset Demo Data**, then open `employee-dashboard/index.html`.
+2. Switch employee (`Aarav Sharma`), open **+ Raise New Ticket**, type `"VPN"` to verify live KB suggestions + SLA target badge, and submit.
+3. Verify the new ticket appears at the top of the table, open it via `?ticket=TKT-...`, inspect the 4-step stepper, and post a reply.
+4. Open a `Resolved` ticket, rate `5 ★`, save optional CSAT feedback, and test **Clone / Follow-Up** + **Export JSON**.
