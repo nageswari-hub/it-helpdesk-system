@@ -16,6 +16,21 @@
     "This has been resolved. Please verify and rate your support experience."
   ];
 
+  const PRIORITY_RANK = {
+    Critical: 0,
+    Urgent: 0,
+    High: 1,
+    Medium: 2,
+    Low: 3
+  };
+  const UNKNOWN_PRIORITY_RANK = Number.MAX_SAFE_INTEGER;
+
+  function getPriorityRank(priority) {
+    return Object.prototype.hasOwnProperty.call(PRIORITY_RANK, priority)
+      ? PRIORITY_RANK[priority]
+      : UNKNOWN_PRIORITY_RANK;
+  }
+
   let activeAgentId = "u3";
   let currentTab = "ALL";
 
@@ -95,13 +110,17 @@
       return true;
     });
 
+    const sorted = [...filtered].sort(
+      (a, b) => getPriorityRank(a && a.priority) - getPriorityRank(b && b.priority)
+    );
+
     const tbody = document.getElementById("agentTableBody");
-    if (!filtered.length) {
+    if (!sorted.length) {
       tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No tickets in this queue view.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = filtered.map(t => {
+    tbody.innerHTML = sorted.map(t => {
       const breached = isSlaBreached(t, data.slaPolicies);
       return `
         <tr>
