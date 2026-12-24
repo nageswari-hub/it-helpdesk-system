@@ -138,10 +138,20 @@
       return;
     }
 
-    tbody.innerHTML = filtered.map(t => `
-      <tr>
+    const seen = loadLastSeen();
+    tbody.innerHTML = filtered.map(t => {
+      const publicReplies = t.comments.filter(c => !c.internal);
+      const latestPublic = publicReplies[publicReplies.length - 1];
+      const lastSeen = seen[`${currentUserId}:${t.id}`] || 0;
+      const hasUnreadReply = Boolean(
+        latestPublic &&
+        latestPublic.role !== "Employee" &&
+        new Date(latestPublic.createdAt).getTime() > lastSeen
+      );
+      return `
+      <tr class="${hasUnreadReply ? "row-unread" : ""}">
         <td>
-          <strong>${escapeHtml(t.id)}</strong><br />
+          <strong>${escapeHtml(t.id)}</strong>${hasUnreadReply ? `<span class="unread-pill">● New Reply</span>` : ""}<br />
           <span class="muted">${escapeHtml(t.title)}</span>
         </td>
         <td>${renderCategoryPill(t.category)}</td>
@@ -151,7 +161,8 @@
         <td class="muted">${formatTimeAgo(t.updatedAt)}</td>
         <td><button class="btn btn-secondary btn-sm" data-open-id="${t.id}">View</button></td>
       </tr>
-    `).join("");
+    `;
+    }).join("");
 
     tbody.querySelectorAll("[data-open-id]").forEach(btn => {
       btn.addEventListener("click", () => openTicketDetail(btn.dataset.openId));
@@ -299,6 +310,7 @@
 
   function openTicketDetail(ticketId) {
     markTicketSeen(ticketId);
+    render();
     selectedTicketId = ticketId;
     const data = load();
     const ticket = data.tickets.find(t => t.id === ticketId);
