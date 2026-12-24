@@ -1095,12 +1095,15 @@
   });
 
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && workModal && workModal.classList.contains("open")) {
-      if (workModalDialog && workModalDialog.classList.contains("modal-fullscreen")) {
-        e.preventDefault();
-        setModalFullscreen(false);
-      }
+    if (e.key !== "Escape" || !workModal || !workModal.classList.contains("open")) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) {
+      return;
     }
+    e.preventDefault();
+    setReadingMode(false);
+    setModalFullscreen(false);
+    workModal.classList.remove("open");
   });
   let lastCrossTabAlertAt = 0;
   window.addEventListener("storage", e => {
