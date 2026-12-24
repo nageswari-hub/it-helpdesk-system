@@ -247,6 +247,49 @@
     `).join("");
   }
 
+  function renderRoutingRules(data) {
+    const tbody = document.getElementById("routingRulesBody");
+    if (!tbody) return;
+    const agents = (data.users || []).filter(u => u.role === "Support Agent" && u.active);
+    const rules = data.routingRules || {};
+
+    tbody.innerHTML = (data.categories || []).map(cat => {
+      const assignedId = rules[cat] || "";
+      const assignedAgent = agents.find(a => a.id === assignedId);
+      return `
+        <tr>
+          <td><strong>${escapeHtml(cat)}</strong></td>
+          <td>
+            <select data-route-cat="${escapeHtml(cat)}" aria-label="Default assignee for ${escapeHtml(cat)}">
+              <option value="">Manual / Unassigned Queue</option>
+              ${agents.map(a => `<option value="${a.id}" ${assignedId === a.id ? "selected" : ""}>${escapeHtml(a.name)}${a.supportGroup ? ` (${escapeHtml(a.supportGroup)})` : ""}</option>`).join("")}
+            </select>
+          </td>
+          <td>
+            ${assignedAgent
+              ? `<span class="badge badge-resolved">Auto → ${escapeHtml(assignedAgent.name)}</span>`
+              : `<span class="badge badge-closed">Manual Queue</span>`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    tbody.querySelectorAll("[data-route-cat]").forEach(sel => {
+      sel.addEventListener("change", () => {
+        const category = sel.dataset.routeCat;
+        const agentId = sel.value || null;
+        patch(d => {
+          if (!d.routingRules) d.routingRules = {};
+          if (agentId) d.routingRules[category] = agentId;
+          else delete d.routingRules[category];
+          const agent = (d.users || []).find(u => u.id === agentId);
+          addAudit(d, "System Admin", `Updated auto-routing for "${category}" to ${agent ? agent.name : "Manual Queue"}`);
+        });
+        render();
+      });
+    });
+  }
+
   function renderAudit(data) {
     const container = document.getElementById("auditList");
     container.innerHTML = data.auditLogs.slice(0, 15).map(a => `
@@ -266,6 +309,7 @@
     renderCategories(data);
     renderSla(data);
     renderUsers(data);
+    renderRoutingRules(data);
     renderPermissionsMatrix();
     renderAudit(data);
   }
