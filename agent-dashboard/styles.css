@@ -57,3 +57,14 @@
   outline: 2px dashed var(--primary, #2563eb);
   outline-offset: -2px;
 }
+
+.queue-compact .table-wrap th,
+.queue-compact .table-wrap td {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.84rem;
+}
+
+.queue-compact .kanban-card {
+  padding: 0.45rem 0.55rem;
+  gap: 0.3rem;
+}
