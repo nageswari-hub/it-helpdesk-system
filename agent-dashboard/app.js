@@ -31,6 +31,18 @@
       : UNKNOWN_PRIORITY_RANK;
   }
 
+  const detailDateFormatter = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+
+  function formatLocalizedDateTime(iso) {
+    if (!iso) return "";
+    const date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) return "";
+    return detailDateFormatter.format(date);
+  }
+
   function renderRelativeTimestamp(iso) {
     if (!iso) return "";
     const date = new Date(iso);
@@ -543,7 +555,7 @@
         <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="agentCommentForm">Reply</button>
       </nav>
       <div id="detailSectionSummary"></div>
-      <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • ${formatTimeAgo(ticket.createdAt)}</p>
+      <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • <span title="${escapeHtml(ticket.createdAt || "")}">${escapeHtml(formatLocalizedDateTime(ticket.createdAt) || formatTimeAgo(ticket.createdAt))}</span></p>
       <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)}</p>
 
       <div class="form-row">
@@ -585,7 +597,7 @@
           <div class="comment-item ${c.internal ? "internal" : ""}">
             <div class="comment-meta">
               <strong>${escapeHtml(c.author)} ${c.internal ? "(Internal Note)" : `(${escapeHtml(c.role)})`}</strong>
-              <span>${formatTimeAgo(c.createdAt)}</span>
+              <span title="${escapeHtml(c.createdAt || "")}">${escapeHtml(formatLocalizedDateTime(c.createdAt) || formatTimeAgo(c.createdAt))}</span>
             </div>
             <div>${escapeHtml(c.text)}</div>
           </div>
