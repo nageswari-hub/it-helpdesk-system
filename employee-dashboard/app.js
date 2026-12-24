@@ -259,6 +259,7 @@
         <span class="badge ${statusBadgeClass(ticket.status)}">${escapeHtml(ticket.status)}</span>
         <span class="muted">Category: ${escapeHtml(ticket.category)}</span>
         <span class="muted">Assigned: ${escapeHtml(ticket.assignedToName)}</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="cloneTicketBtn" style="margin-left:auto;">Clone / Follow-Up</button>
       </div>
       ${renderStatusStepper(ticket.status)}
       <p style="margin-bottom:1rem; font-size:0.92rem;">${escapeHtml(ticket.description)}</p>
@@ -327,6 +328,23 @@
         render();
       });
     }
+
+    document.getElementById("cloneTicketBtn").addEventListener("click", () => {
+      detailModal.classList.remove("open");
+      document.getElementById("createTicketForm").reset();
+      resetCreateFormState();
+      titleInput.value = `Follow-up (${ticket.id}): ${ticket.title}`.slice(0, 100);
+      if ([...categorySelect.options].some(o => o.value === ticket.category)) {
+        categorySelect.value = ticket.category;
+      }
+      prioritySelect.value = ticket.priority;
+      descInput.value = `[Follow-up to ${ticket.id}]\n${ticket.description}`.slice(0, 1000);
+      updateCounters();
+      updateKbSuggestions();
+      updateSlaPreview();
+      saveDraft();
+      createModal.classList.add("open");
+    });
 
     detailModal.classList.add("open");
   }
