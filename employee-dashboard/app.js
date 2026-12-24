@@ -1,6 +1,7 @@
 (function () {
   const {
     load,
+    patch,
     createTicket,
     updateTicket,
     addComment,
@@ -222,6 +223,19 @@
       </div>
       ${renderStatusStepper(ticket.status)}
       <p style="margin-bottom:1rem; font-size:0.92rem;">${escapeHtml(ticket.description)}</p>
+      ${ticket.attachment ? `
+        <div class="comment-item" style="margin-bottom:1rem;">
+          <div class="comment-meta">
+            <strong>📎 ${escapeHtml(ticket.attachment.name)}</strong>
+            <span>${Math.max(1, Math.round(ticket.attachment.size / 1024))} KB</span>
+          </div>
+          ${ticket.attachment.type.startsWith("image/") && ticket.attachment.dataUrl
+            ? `<img src="${ticket.attachment.dataUrl}" alt="Ticket attachment" style="max-width:100%; max-height:180px; border-radius:6px; border:1px solid var(--border);" />`
+            : ticket.attachment.textPreview
+              ? `<pre style="font-size:0.76rem; white-space:pre-wrap; background:#fff; padding:0.5rem; border-radius:6px; border:1px solid var(--border);">${escapeHtml(ticket.attachment.textPreview)}</pre>`
+              : ""}
+        </div>
+      ` : ""}
       ${ratingHtml}
       <h4 style="margin:1rem 0 0.5rem; font-size:0.9rem;">Conversation (${publicComments.length})</h4>
       <div>
@@ -318,6 +332,37 @@
   const descCounter = document.getElementById("descCounter");
   const titleError = document.getElementById("titleError");
   const descError = document.getElementById("descError");
+  const attachmentInput = document.getElementById("ticketAttachment");
+  const attachmentPreview = document.getElementById("attachmentPreview");
+  let pendingAttachment = null;
+
+  attachmentInput.addEventListener("change", () => {
+    const file = attachmentInput.files && attachmentInput.files[0];
+    pendingAttachment = null;
+    attachmentPreview.innerHTML = "";
+    if (!file) return;
+    if (file.size > 300 * 1024) {
+      attachmentPreview.innerHTML = `<small class="muted" style="color:var(--danger);">File exceeds 300 KB limit.</small>`;
+      attachmentInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const isImg = file.type.startsWith("image/");
+      pendingAttachment = {
+        name: file.name,
+        size: file.size,
+        type: file.type || "text/plain",
+        dataUrl: isImg ? reader.result : null,
+        textPreview: isImg ? null : String(reader.result || "").slice(0, 600)
+      };
+      attachmentPreview.innerHTML = isImg
+        ? `<img src="${pendingAttachment.dataUrl}" alt="Preview" style="max-height:90px; border-radius:6px; border:1px solid var(--border);" />`
+        : `<div class="muted">Attached log: ${escapeHtml(file.name)} (${Math.max(1, Math.round(file.size / 1024))} KB)</div>`;
+    };
+    if (file.type.startsWith("image/")) reader.readAsDataURL(file);
+    else reader.readAsText(file);
+  });
 
   const kbSuggestionsBox = document.createElement("div");
   kbSuggestionsBox.id = "kbSuggestionsBox";
@@ -400,6 +445,9 @@
     titleError.style.display = "none";
     descError.style.display = "none";
     kbSuggestionsBox.innerHTML = "";
+    pendingAttachment = null;
+    attachmentInput.value = "";
+    attachmentPreview.innerHTML = "";
     updateCounters();
     updateSlaPreview();
   }
@@ -428,13 +476,20 @@
     e.preventDefault();
     if (!validateTicketForm()) return;
 
-    createTicket({
+    const created = createTicket({
       title: titleInput.value.trim(),
       category: document.getElementById("ticketCategory").value,
       priority: document.getElementById("ticketPriority").value,
       description: descInput.value.trim(),
       createdById: currentUserId
     });
+    if (pendingAttachment && created) {
+      const attachmentCopy = pendingAttachment;
+      patch(d => {
+        const target = d.tickets.find(t => t.id === created.id);
+        if (target) target.attachment = attachmentCopy;
+      });
+    }
     e.target.reset();
     resetCreateFormState();
     createModal.classList.remove("open");
