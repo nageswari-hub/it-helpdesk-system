@@ -537,6 +537,12 @@
 
     document.getElementById("workModalTitle").textContent = `${ticket.id} — ${ticket.title}`;
     document.getElementById("workModalBody").innerHTML = `
+      <nav class="toolbar" aria-label="Ticket detail sections" style="margin-bottom:0.85rem; flex-wrap:wrap; gap:0.4rem;">
+        <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="detailSectionSummary">Summary</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="detailSectionActivity">Activity &amp; Notes</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="agentCommentForm">Reply</button>
+      </nav>
+      <div id="detailSectionSummary"></div>
       <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • ${formatTimeAgo(ticket.createdAt)}</p>
       <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)}</p>
 
@@ -636,6 +642,15 @@
 
     const modalBody = document.getElementById("workModalBody");
     modalBody.style.fontSize = `${detailTextScale}%`;
+
+    modalBody.querySelectorAll("[data-scroll-section]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = document.getElementById(btn.dataset.scrollSection);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    });
 
     document.getElementById("detailTextSmaller").addEventListener("click", () => {
       detailTextScale = Math.max(85, detailTextScale - 10);
