@@ -249,3 +249,17 @@ select:disabled {
   font-weight: 600;
   font-size: 0.85rem;
 }
+
+.detail-reading-progress {
+  height: 3px;
+  width: 100%;
+  background: var(--border, #e2e8f0);
+  overflow: hidden;
+}
+
+.detail-reading-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--primary, #2563eb);
+  transition: width 0.1s linear;
+}
