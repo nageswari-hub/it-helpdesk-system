@@ -38,3 +38,62 @@
   line-height: 1;
 }
 
+@media (max-width: 768px) {
+  .ticket-table thead {
+    display: none;
+  }
+
+  .ticket-table,
+  .ticket-table tbody,
+  .ticket-table tr,
+  .ticket-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .ticket-table tr {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 0.65rem 0;
+    padding: 0.5rem 0.75rem;
+    box-shadow: var(--shadow);
+  }
+
+  .ticket-table td {
+    border-bottom: 1px dashed var(--border);
+    padding: 0.45rem 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: right;
+  }
+
+  .ticket-table td:first-child {
+    display: block;
+    text-align: left;
+  }
+
+  .ticket-table td:last-child {
+    border-bottom: none;
+    justify-content: flex-end;
+  }
+
+  .ticket-table td:nth-child(2)::before { content: "Category"; font-weight: 600; color: var(--text-muted); font-size: 0.78rem; }
+  .ticket-table td:nth-child(3)::before { content: "Priority"; font-weight: 600; color: var(--text-muted); font-size: 0.78rem; }
+  .ticket-table td:nth-child(4)::before { content: "Status"; font-weight: 600; color: var(--text-muted); font-size: 0.78rem; }
+  .ticket-table td:nth-child(5)::before { content: "Assigned"; font-weight: 600; color: var(--text-muted); font-size: 0.78rem; }
+  .ticket-table td:nth-child(6)::before { content: "Updated"; font-weight: 600; color: var(--text-muted); font-size: 0.78rem; }
+
+  .ticket-table td[colspan] {
+    display: block;
+    text-align: center;
+    border-bottom: none;
+  }
+
+  .ticket-table td[colspan]::before {
+    content: none;
+  }
+}
+
