@@ -85,7 +85,33 @@
 
     const tbody = document.getElementById("ticketsTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No tickets match your filters. Click "+ Raise New Ticket" to submit one.</td></tr>`;
+      const hasFilters = Boolean(query || status !== "ALL");
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7">
+            <div class="empty-card">
+              <div class="empty-card-icon">${hasFilters ? "🔍" : "🎫"}</div>
+              <strong>${hasFilters ? "No tickets match your current filters" : "You have no support tickets yet"}</strong>
+              <span class="muted">${hasFilters ? "Clear your search or status filter, or submit a new issue." : "Need IT assistance? Raise your first ticket in seconds."}</span>
+              <div class="toolbar">
+                ${hasFilters ? `<button type="button" class="btn btn-secondary btn-sm" id="clearTicketFiltersBtn">Reset Filters</button>` : ""}
+                <button type="button" class="btn btn-primary btn-sm" id="emptyRaiseTicketBtn">+ Raise New Ticket</button>
+              </div>
+            </div>
+          </td>
+        </tr>`;
+      const clearBtn = document.getElementById("clearTicketFiltersBtn");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", () => {
+          searchInput.value = "";
+          statusFilter.value = "ALL";
+          render();
+        });
+      }
+      document.getElementById("emptyRaiseTicketBtn").addEventListener("click", () => {
+        resetCreateFormState();
+        createModal.classList.add("open");
+      });
       return;
     }
 
