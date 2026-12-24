@@ -197,3 +197,27 @@ select:disabled {
 .modal.reading-mode #workModalBody {
   line-height: 1.6;
 }
+
+/* Ticket detail field alignment and readable wrapping */
+#workModalBody p,
+#workModalBody .comment-item {
+  overflow-wrap: anywhere;
+}
+
+#workModalBody .form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+#workModalBody .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+#workModalBody .form-group label {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
