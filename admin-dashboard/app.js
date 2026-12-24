@@ -351,6 +351,128 @@
   userRoleFilter.addEventListener("change", () => renderUsers(load()));
   userStatusFilter.addEventListener("change", () => renderUsers(load()));
 
+  const csvImportModal = document.getElementById("csvImportModal");
+  const csvFileInput = document.getElementById("csvFileInput");
+  const csvTextInput = document.getElementById("csvTextInput");
+  const csvPreviewBox = document.getElementById("csvPreviewBox");
+  const confirmCsvImportBtn = document.getElementById("confirmCsvImportBtn");
+  const VALID_ROLES = ["Employee", "Support Agent", "IT Manager", "System Admin"];
+  let pendingCsvUsers = [];
+
+  function parseAndPreviewCsv(rawText) {
+    const lines = String(rawText || "")
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+    if (!lines.length) {
+      pendingCsvUsers = [];
+      csvPreviewBox.innerHTML = "";
+      confirmCsvImportBtn.disabled = true;
+      return;
+    }
+
+    const data = load();
+    const seenEmails = new Set(data.users.map(u => u.email.trim().toLowerCase()));
+    const rows = [];
+    pendingCsvUsers = [];
+
+    lines.forEach((line, idx) => {
+      const cols = line.split(",").map(c => c.trim());
+      if (idx === 0 && cols[0].toLowerCase() === "name" && (cols[1] || "").toLowerCase() === "email") {
+        return;
+      }
+      const [name = "", email = "", role = "", department = ""] = cols;
+      const emailKey = email.toLowerCase();
+      let error = "";
+      if (!name || !email || !department) error = "Missing required fields";
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) error = "Invalid email format";
+      else if (!VALID_ROLES.includes(role)) error = "Invalid role";
+      else if (seenEmails.has(emailKey)) error = "Duplicate email";
+
+      if (!error) {
+        seenEmails.add(emailKey);
+        pendingCsvUsers.push({ name, email, role, department });
+      }
+      rows.push({ name, email, role, department, error });
+    });
+
+    confirmCsvImportBtn.disabled = pendingCsvUsers.length === 0;
+    confirmCsvImportBtn.textContent = `Import Valid Users (${pendingCsvUsers.length})`;
+    csvPreviewBox.innerHTML = `
+      <div class="table-wrap" style="max-height:190px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Dept</th><th>Validation</th></tr></thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td>${escapeHtml(r.name || "-")}</td>
+                <td class="muted">${escapeHtml(r.email || "-")}</td>
+                <td>${escapeHtml(r.role || "-")}</td>
+                <td>${escapeHtml(r.department || "-")}</td>
+                <td>${r.error
+                  ? `<span class="badge prio-critical">${escapeHtml(r.error)}</span>`
+                  : `<span class="badge badge-resolved">Valid</span>`}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  document.getElementById("openCsvImportBtn").addEventListener("click", () => {
+    csvFileInput.value = "";
+    csvTextInput.value = "";
+    pendingCsvUsers = [];
+    csvPreviewBox.innerHTML = "";
+    confirmCsvImportBtn.disabled = true;
+    confirmCsvImportBtn.textContent = "Import Valid Users";
+    csvImportModal.classList.add("open");
+  });
+
+  document.getElementById("closeCsvImportModal").addEventListener("click", () => {
+    csvImportModal.classList.remove("open");
+  });
+
+  document.getElementById("loadSampleCsvBtn").addEventListener("click", () => {
+    csvTextInput.value = "name,email,role,department\nKiran Rao,kiran@company.com,Employee,Sales\nMeera Das,meera@company.com,Support Agent,IT Support";
+    parseAndPreviewCsv(csvTextInput.value);
+  });
+
+  csvFileInput.addEventListener("change", () => {
+    const file = csvFileInput.files && csvFileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      csvTextInput.value = String(reader.result || "");
+      parseAndPreviewCsv(csvTextInput.value);
+    };
+    reader.readAsText(file);
+  });
+
+  csvTextInput.addEventListener("input", () => parseAndPreviewCsv(csvTextInput.value));
+
+  confirmCsvImportBtn.addEventListener("click", () => {
+    if (!pendingCsvUsers.length) return;
+    const toImport = [...pendingCsvUsers];
+    const baseTime = Date.now();
+    patch(d => {
+      toImport.forEach((u, idx) => {
+        d.users.push({
+          id: `u${baseTime}_${idx}`,
+          name: u.name,
+          email: u.email,
+          role: u.role,
+          department: u.department,
+          active: true
+        });
+      });
+      addAudit(d, "System Admin", `Bulk imported ${toImport.length} user(s) via CSV`);
+    });
+    csvImportModal.classList.remove("open");
+    render();
+  });
+
   window.addEventListener("storage", render);
   render();
 })();
