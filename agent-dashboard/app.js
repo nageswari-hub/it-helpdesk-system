@@ -136,6 +136,7 @@
   const priorityFilter = document.getElementById("priorityFilter");
   const categoryFilter = document.getElementById("categoryFilter");
   const assigneeFilter = document.getElementById("assigneeFilter");
+  const sortOrderFilter = document.getElementById("sortOrderFilter");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const queueActionFeedback = document.getElementById("queueActionFeedback");
   const bulkActionBar = document.getElementById("bulkActionBar");
@@ -277,9 +278,23 @@
       return true;
     });
 
-    return [...filtered].sort(
-      (a, b) => getPriorityRank(a && a.priority) - getPriorityRank(b && b.priority)
-    );
+    const sortBy = sortOrderFilter ? sortOrderFilter.value : "priority";
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "newest" || sortBy === "oldest") {
+        const aTime = new Date(a && a.createdAt).getTime();
+        const bTime = new Date(b && b.createdAt).getTime();
+        const aValid = Number.isFinite(aTime);
+        const bValid = Number.isFinite(bTime);
+        if (!aValid && !bValid) return 0;
+        if (!aValid) return 1;
+        if (!bValid) return -1;
+        return sortBy === "newest" ? bTime - aTime : aTime - bTime;
+      }
+      if (sortBy === "title") {
+        return String((a && a.title) || "").localeCompare(String((b && b.title) || ""), undefined, { sensitivity: "base" });
+      }
+      return getPriorityRank(a && a.priority) - getPriorityRank(b && b.priority);
+    });
   }
 
   function bindRowActionHandlers(container, data) {
@@ -1195,6 +1210,9 @@
   priorityFilter.addEventListener("change", render);
   categoryFilter.addEventListener("change", render);
   assigneeFilter.addEventListener("change", render);
+  if (sortOrderFilter) {
+    sortOrderFilter.addEventListener("change", render);
+  }
   resetFiltersBtn.addEventListener("click", () => {
     agentSearch.value = "";
     statusFilter.value = "ALL";
