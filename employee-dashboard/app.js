@@ -170,6 +170,14 @@
     });
   }
 
+  let currentPage = 1;
+  let pageSize = 10;
+  const pageSizeSelect = document.getElementById("pageSizeSelect");
+  const paginationBar = document.getElementById("paginationBar");
+  const paginationInfo = document.getElementById("paginationInfo");
+  const prevPageBtn = document.getElementById("prevPageBtn");
+  const nextPageBtn = document.getElementById("nextPageBtn");
+
   function renderTable(myTickets) {
     const query = searchInput.value.trim().toLowerCase();
     const status = statusFilter.value;
@@ -209,11 +217,24 @@
         resetCreateFormState();
         createModal.classList.add("open");
       });
+      paginationBar.style.display = "none";
       return;
     }
 
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+    paginationBar.style.display = "flex";
+    paginationInfo.textContent = `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, totalItems)} of ${totalItems} (Page ${currentPage}/${totalPages})`;
+    prevPageBtn.disabled = currentPage <= 1;
+    nextPageBtn.disabled = currentPage >= totalPages;
+
     const seen = loadLastSeen();
-    tbody.innerHTML = filtered.map(t => {
+    tbody.innerHTML = pageItems.map(t => {
       const publicReplies = t.comments.filter(c => !c.internal);
       const latestPublic = publicReplies[publicReplies.length - 1];
       const lastSeen = seen[`${currentUserId}:${t.id}`] || 0;
@@ -552,10 +573,32 @@
 
   employeeSelect.addEventListener("change", () => {
     currentUserId = employeeSelect.value;
+    currentPage = 1;
     render();
   });
-  searchInput.addEventListener("input", render);
-  statusFilter.addEventListener("change", render);
+  searchInput.addEventListener("input", () => {
+    currentPage = 1;
+    render();
+  });
+  statusFilter.addEventListener("change", () => {
+    currentPage = 1;
+    render();
+  });
+  pageSizeSelect.addEventListener("change", () => {
+    pageSize = Number(pageSizeSelect.value) || 10;
+    currentPage = 1;
+    render();
+  });
+  prevPageBtn.addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage -= 1;
+      render();
+    }
+  });
+  nextPageBtn.addEventListener("click", () => {
+    currentPage += 1;
+    render();
+  });
   sortSelect.addEventListener("change", () => {
     const [field, dir] = sortSelect.value.split("-");
     sortState = { field, dir };
