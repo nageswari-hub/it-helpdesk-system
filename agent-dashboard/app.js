@@ -85,6 +85,7 @@
   let currentView = "table";
   let currentDensity = "comfortable";
   let detailTextScale = 100;
+  const detailSectionsOpen = { activity: true, reply: true };
   const visibleColumns = {
     requester: true,
     category: true,
@@ -573,8 +574,11 @@
 
       <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
 
-      <h4 style="font-size:0.9rem; margin-bottom:0.5rem;">Activity &amp; Notes (${ticket.comments.length})</h4>
-      <div style="margin-bottom:0.85rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <h4 style="font-size:0.9rem; margin:0;">Activity &amp; Notes (${ticket.comments.length})</h4>
+        <button type="button" class="btn btn-secondary btn-sm" data-toggle-section="activity" aria-expanded="${detailSectionsOpen.activity}" aria-controls="detailSectionActivity">${detailSectionsOpen.activity ? "Collapse" : "Expand"}</button>
+      </div>
+      <div id="detailSectionActivity" style="margin-bottom:0.85rem; ${detailSectionsOpen.activity ? "" : "display:none;"}">
         ${ticket.comments.length ? ticket.comments.map(c => `
           <div class="comment-item ${c.internal ? "internal" : ""}">
             <div class="comment-meta">
@@ -586,7 +590,11 @@
         `).join("") : `<p class="muted">No comments or notes yet.</p>`}
       </div>
 
-      <form id="agentCommentForm">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <h4 style="font-size:0.9rem; margin:0;">Add Reply or Internal Note</h4>
+        <button type="button" class="btn btn-secondary btn-sm" data-toggle-section="reply" aria-expanded="${detailSectionsOpen.reply}" aria-controls="detailSectionReply">${detailSectionsOpen.reply ? "Collapse" : "Expand"}</button>
+      </div>
+      <form id="agentCommentForm" style="${detailSectionsOpen.reply ? "" : "display:none;"}">
         <div class="form-group">
           <label for="cannedSelect">Quick Canned Response</label>
           <select id="cannedSelect">
@@ -636,6 +644,22 @@
 
     const modalBody = document.getElementById("workModalBody");
     modalBody.style.fontSize = `${detailTextScale}%`;
+
+    modalBody.querySelectorAll("[data-toggle-section]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.toggleSection;
+        detailSectionsOpen[key] = !detailSectionsOpen[key];
+        const isOpen = detailSectionsOpen[key];
+        btn.setAttribute("aria-expanded", String(isOpen));
+        btn.textContent = isOpen ? "Collapse" : "Expand";
+        const target = key === "activity"
+          ? document.getElementById("detailSectionActivity")
+          : document.getElementById("agentCommentForm");
+        if (target) {
+          target.style.display = isOpen ? "" : "none";
+        }
+      });
+    });
 
     document.getElementById("detailTextSmaller").addEventListener("click", () => {
       detailTextScale = Math.max(85, detailTextScale - 10);
