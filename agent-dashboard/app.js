@@ -1,3 +1,4 @@
+
 (function () {
   const {
     load,
@@ -538,6 +539,12 @@
 
     document.getElementById("workModalTitle").textContent = `${ticket.id} — ${ticket.title}`;
     document.getElementById("workModalBody").innerHTML = `
+      <nav class="toolbar" aria-label="Ticket detail sections" style="margin-bottom:0.85rem; flex-wrap:wrap; gap:0.4rem;">
+        <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="detailSectionSummary">Summary</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="detailSectionActivity">Activity &amp; Notes</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-scroll-section="agentCommentForm">Reply</button>
+      </nav>
+      <div id="detailSectionSummary"></div>
       <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • ${formatTimeAgo(ticket.createdAt)}</p>
       <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)}</p>
 
@@ -592,7 +599,7 @@
 
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
         <h4 style="font-size:0.9rem; margin:0;">Add Reply or Internal Note</h4>
-        <button type="button" class="btn btn-secondary btn-sm" data-toggle-section="reply" aria-expanded="${detailSectionsOpen.reply}" aria-controls="detailSectionReply">${detailSectionsOpen.reply ? "Collapse" : "Expand"}</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-toggle-section="reply" aria-expanded="${detailSectionsOpen.reply}" aria-controls="agentCommentForm">${detailSectionsOpen.reply ? "Collapse" : "Expand"}</button>
       </div>
       <form id="agentCommentForm" style="${detailSectionsOpen.reply ? "" : "display:none;"}">
         <div class="form-group">
@@ -657,6 +664,15 @@
           : document.getElementById("agentCommentForm");
         if (target) {
           target.style.display = isOpen ? "" : "none";
+        }
+      });
+    });
+
+    modalBody.querySelectorAll("[data-scroll-section]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = document.getElementById(btn.dataset.scrollSection);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       });
     });
@@ -1044,7 +1060,39 @@
     assigneeFilter.value = "ALL";
     render();
   });
-  document.getElementById("closeWorkModal").addEventListener("click", () => workModal.classList.remove("open"));
+  const toggleModalFullscreenBtn = document.getElementById("toggleModalFullscreen");
+  const workModalDialog = workModal ? workModal.querySelector(".modal") : null;
+
+  function setModalFullscreen(expanded) {
+    if (!workModalDialog || !toggleModalFullscreenBtn) return;
+    workModalDialog.classList.toggle("modal-fullscreen", expanded);
+    toggleModalFullscreenBtn.textContent = expanded ? "Exit Full Screen" : "Expand";
+    toggleModalFullscreenBtn.setAttribute(
+      "aria-label",
+      expanded ? "Exit full screen ticket details" : "Expand ticket details to full screen"
+    );
+  }
+
+  if (toggleModalFullscreenBtn) {
+    toggleModalFullscreenBtn.addEventListener("click", () => {
+      const isExpanded = workModalDialog && workModalDialog.classList.contains("modal-fullscreen");
+      setModalFullscreen(!isExpanded);
+    });
+  }
+
+  document.getElementById("closeWorkModal").addEventListener("click", () => {
+    setModalFullscreen(false);
+    workModal.classList.remove("open");
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && workModal && workModal.classList.contains("open")) {
+      if (workModalDialog && workModalDialog.classList.contains("modal-fullscreen")) {
+        e.preventDefault();
+        setModalFullscreen(false);
+      }
+    }
+  });
   let lastCrossTabAlertAt = 0;
   window.addEventListener("storage", e => {
     if (e && e.key && e.key !== "it_helpdesk_system_v1") return;

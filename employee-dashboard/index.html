@@ -84,6 +84,21 @@
             <tbody id="ticketsTableBody"></tbody>
           </table>
         </div>
+        <div id="paginationBar" class="card-header" style="border-top:1px solid var(--border); border-bottom:none;">
+          <div class="toolbar">
+            <label for="pageSizeSelect" class="muted">Rows:</label>
+            <select id="pageSizeSelect" aria-label="Rows per page">
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+            <span id="paginationInfo" class="muted"></span>
+          </div>
+          <div class="toolbar">
+            <button type="button" id="prevPageBtn" class="btn btn-secondary btn-sm">Prev</button>
+            <button type="button" id="nextPageBtn" class="btn btn-secondary btn-sm">Next</button>
+          </div>
+        </div>
       </section>
 
       <aside class="card">

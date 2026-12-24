@@ -14,6 +14,8 @@
 
   const toastStack = document.createElement("div");
   toastStack.className = "toast-stack";
+  toastStack.setAttribute("role", "status");
+  toastStack.setAttribute("aria-live", "polite");
   document.body.appendChild(toastStack);
 
   function showToast(message, type = "success") {
@@ -37,12 +39,14 @@
   function openModal(modal, focusTarget) {
     lastTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
     if (focusTarget) setTimeout(() => focusTarget.focus(), 0);
   }
 
   function closeModal(modal) {
     if (!modal.classList.contains("open")) return;
     modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
     if (lastTriggerEl && document.contains(lastTriggerEl)) {
       lastTriggerEl.focus();
       lastTriggerEl = null;
@@ -73,16 +77,47 @@
     return `<span class="cat-pill">${icon} ${escapeHtml(category)}</span>`;
   }
 
-  function renderUserDropdown(data) {
-    const employees = data.users.filter(u => u.role === "Employee" && u.active);
-    if (!employees.find(u => u.id === currentUserId) && employees.length) {
-      currentUserId = employees[0].id;
+  function isEmployeeActive(data, userId) {
+    const user = (data.users || []).find(u => u.id === userId);
+    return Boolean(user && user.role === "Employee" && user.active !== false);
+  }
+
+  function renderDisabledBanner(data) {
+    const active = isEmployeeActive(data, currentUserId);
+    const newBtn = document.getElementById("newTicketBtn");
+    newBtn.disabled = !active;
+
+    let banner = document.getElementById("disabledAccountBanner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "disabledAccountBanner";
+      banner.setAttribute("role", "alert");
+      banner.style.cssText = "display:none; margin-bottom:1rem; padding:0.75rem 1rem; border-radius:8px; background:var(--danger-soft); color:var(--danger); border:1px solid #fecaca; font-weight:600; font-size:0.86rem;";
+      const kpiEl = document.getElementById("employeeKpis");
+      kpiEl.parentElement.insertBefore(banner, kpiEl);
     }
-    employeeSelect.innerHTML = employees
-      .map(u => `<option value="${safeHtml(u.id)}" ${u.id === currentUserId ? "selected" : ""}>${safeHtml(u.name)} (${safeHtml(u.department)})</option>`)
+
+    if (!active) {
+      banner.textContent = "Account disabled: You cannot create new tickets or post replies while this employee account is inactive. Contact your System Admin.";
+      banner.style.display = "block";
+    } else {
+      banner.style.display = "none";
+    }
+  }
+
+  function renderUserDropdown(data) {
+    const allEmployees = data.users.filter(u => u.role === "Employee");
+    const activeEmployees = allEmployees.filter(u => u.active);
+    if (!allEmployees.find(u => u.id === currentUserId) && activeEmployees.length) {
+      currentUserId = activeEmployees[0].id;
+    } else if (!allEmployees.find(u => u.id === currentUserId) && allEmployees.length) {
+      currentUserId = allEmployees[0].id;
+    }
+    employeeSelect.innerHTML = allEmployees
+      .map(u => `<option value="${safeHtml(u.id)}" ${u.id === currentUserId ? "selected" : ""}>${safeHtml(u.name)} (${safeHtml(u.department)})${u.active ? "" : " [Disabled]"}</option>`)
       .join("");
 
-    const activeUser = employees.find(u => u.id === currentUserId);
+    const activeUser = allEmployees.find(u => u.id === currentUserId);
     let deptBadge = document.getElementById("employeeDeptBadge");
     if (!deptBadge) {
       deptBadge = document.createElement("span");
@@ -91,6 +126,7 @@
       employeeSelect.parentElement.insertBefore(deptBadge, employeeSelect);
     }
     deptBadge.textContent = activeUser ? `Dept: ${activeUser.department}` : "";
+    renderDisabledBanner(data);
   }
 
   function renderCategories(data) {
@@ -134,6 +170,14 @@
     });
   }
 
+  let currentPage = 1;
+  let pageSize = 10;
+  const pageSizeSelect = document.getElementById("pageSizeSelect");
+  const paginationBar = document.getElementById("paginationBar");
+  const paginationInfo = document.getElementById("paginationInfo");
+  const prevPageBtn = document.getElementById("prevPageBtn");
+  const nextPageBtn = document.getElementById("nextPageBtn");
+
   function renderTable(myTickets) {
     const query = searchInput.value.trim().toLowerCase();
     const status = statusFilter.value;
@@ -173,11 +217,24 @@
         resetCreateFormState();
         createModal.classList.add("open");
       });
+      paginationBar.style.display = "none";
       return;
     }
 
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+    paginationBar.style.display = "flex";
+    paginationInfo.textContent = `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, totalItems)} of ${totalItems} (Page ${currentPage}/${totalPages})`;
+    prevPageBtn.disabled = currentPage <= 1;
+    nextPageBtn.disabled = currentPage >= totalPages;
+
     const seen = loadLastSeen();
-    tbody.innerHTML = filtered.map(t => {
+    tbody.innerHTML = pageItems.map(t => {
       const publicReplies = t.comments.filter(c => !c.internal);
       const latestPublic = publicReplies[publicReplies.length - 1];
       const lastSeen = seen[`${currentUserId}:${t.id}`] || 0;
@@ -516,10 +573,32 @@
 
   employeeSelect.addEventListener("change", () => {
     currentUserId = employeeSelect.value;
+    currentPage = 1;
     render();
   });
-  searchInput.addEventListener("input", render);
-  statusFilter.addEventListener("change", render);
+  searchInput.addEventListener("input", () => {
+    currentPage = 1;
+    render();
+  });
+  statusFilter.addEventListener("change", () => {
+    currentPage = 1;
+    render();
+  });
+  pageSizeSelect.addEventListener("change", () => {
+    pageSize = Number(pageSizeSelect.value) || 10;
+    currentPage = 1;
+    render();
+  });
+  prevPageBtn.addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage -= 1;
+      render();
+    }
+  });
+  nextPageBtn.addEventListener("click", () => {
+    currentPage += 1;
+    render();
+  });
   sortSelect.addEventListener("change", () => {
     const [field, dir] = sortSelect.value.split("-");
     sortState = { field, dir };
@@ -735,6 +814,11 @@
   });
 
   document.getElementById("newTicketBtn").addEventListener("click", () => {
+    if (!isEmployeeActive(load(), currentUserId)) {
+      render();
+      showToast("Disabled account cannot raise tickets.", "error");
+      return;
+    }
     document.getElementById("createTicketForm").reset();
     resetCreateFormState();
     restoreDraft();
@@ -776,6 +860,12 @@
 
   document.getElementById("createTicketForm").addEventListener("submit", async e => {
     e.preventDefault();
+    if (!isEmployeeActive(load(), currentUserId)) {
+      closeModal(createModal);
+      render();
+      showToast("Ticket blocked: employee account is disabled.", "error");
+      return;
+    }
     if (!validateTicketForm()) return;
 
     try {
