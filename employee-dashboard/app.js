@@ -178,6 +178,20 @@
     `).join("");
   }
 
+  function renderStatusStepper(status) {
+    const steps = ["Open", "In Progress", "Waiting on User", "Resolved"];
+    const currentIdx = Math.max(0, steps.indexOf(status === "Closed" ? "Resolved" : status));
+    return `
+      <div class="stepper" aria-label="Ticket progress">
+        ${steps.map((label, idx) => {
+          const cls = idx < currentIdx ? "done" : idx === currentIdx ? "active" : "";
+          const marker = idx < currentIdx ? "✓" : idx + 1;
+          return `<div class="step-item ${cls}"><span class="step-dot">${marker}</span><span>${label}</span></div>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
   function openTicketDetail(ticketId) {
     selectedTicketId = ticketId;
     const data = load();
@@ -206,6 +220,7 @@
         <span class="muted">Category: ${escapeHtml(ticket.category)}</span>
         <span class="muted">Assigned: ${escapeHtml(ticket.assignedToName)}</span>
       </div>
+      ${renderStatusStepper(ticket.status)}
       <p style="margin-bottom:1rem; font-size:0.92rem;">${escapeHtml(ticket.description)}</p>
       ${ratingHtml}
       <h4 style="margin:1rem 0 0.5rem; font-size:0.9rem;">Conversation (${publicComments.length})</h4>
