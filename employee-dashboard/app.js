@@ -21,6 +21,19 @@
   const createModal = document.getElementById("createModal");
   const detailModal = document.getElementById("detailModal");
 
+  const CATEGORY_ICONS = {
+    "Hardware": "💻",
+    "Software": "📦",
+    "Network / VPN": "🌐",
+    "Access & Passwords": "🔑",
+    "Email & Collaboration": "✉️"
+  };
+
+  function renderCategoryPill(category) {
+    const icon = CATEGORY_ICONS[category] || "🏷️";
+    return `<span class="cat-pill">${icon} ${escapeHtml(category)}</span>`;
+  }
+
   function renderUserDropdown(data) {
     const employees = data.users.filter(u => u.role === "Employee" && u.active);
     if (!employees.find(u => u.id === currentUserId) && employees.length) {
@@ -29,6 +42,16 @@
     employeeSelect.innerHTML = employees
       .map(u => `<option value="${u.id}" ${u.id === currentUserId ? "selected" : ""}>${escapeHtml(u.name)} (${escapeHtml(u.department)})</option>`)
       .join("");
+
+    const activeUser = employees.find(u => u.id === currentUserId);
+    let deptBadge = document.getElementById("employeeDeptBadge");
+    if (!deptBadge) {
+      deptBadge = document.createElement("span");
+      deptBadge.id = "employeeDeptBadge";
+      deptBadge.className = "dept-badge";
+      employeeSelect.parentElement.insertBefore(deptBadge, employeeSelect);
+    }
+    deptBadge.textContent = activeUser ? `Dept: ${activeUser.department}` : "";
   }
 
   function renderCategories(data) {
@@ -72,7 +95,7 @@
           <strong>${escapeHtml(t.id)}</strong><br />
           <span class="muted">${escapeHtml(t.title)}</span>
         </td>
-        <td>${escapeHtml(t.category)}</td>
+        <td>${renderCategoryPill(t.category)}</td>
         <td><span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span></td>
         <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
         <td>${escapeHtml(t.assignedToName)}</td>
