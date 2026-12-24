@@ -372,7 +372,7 @@
     tbody.innerHTML = sorted.map(t => {
       const sla = getSlaState(t, data.slaPolicies);
       return `
-        <tr>
+        <tr tabindex="0" data-ticket-id="${escapeHtml(t.id)}">
           <td><input type="checkbox" class="ticket-select-cb" data-select-ticket="${escapeHtml(t.id)}" ${selectedTicketIds.has(t.id) ? "checked" : ""} aria-label="Select ${escapeHtml(t.id)}" /></td>
           <td>
             <strong>${escapeHtml(t.id)}</strong>
@@ -807,6 +807,59 @@
     });
   }
 
+  function escapeCsvValue(val) {
+    const str = val == null ? "" : String(val);
+    if (/[",\n\r]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  function exportVisibleQueueCsv() {
+    const tickets = getFilteredSortedTickets(load());
+    if (!tickets.length) {
+      showActionFeedback("No tickets in the current view to export.", true);
+      return;
+    }
+
+    const headers = ["Ticket ID", "Title", "Requester", "Category", "Priority", "Status", "Assignee", "Created At"];
+    const rows = tickets.map(t => [
+      t.id,
+      t.title,
+      t.createdByName,
+      t.category,
+      t.priority,
+      t.status,
+      t.assignedToName || "Unassigned",
+      t.createdAt
+    ]);
+
+    const csv = [headers, ...rows]
+      .map(row => row.map(escapeCsvValue).join(","))
+      .join("\r\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const dateTag = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `agent-queue-${dateTag}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showActionFeedback(`Exported ${tickets.length} ticket(s) to CSV.`);
+  }
+
+  const printQueueBtn = document.getElementById("printQueueBtn");
+  if (printQueueBtn) {
+    printQueueBtn.addEventListener("click", () => window.print());
+  }
+  const exportCsvBtn = document.getElementById("exportCsvBtn");
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener("click", exportVisibleQueueCsv);
+  }
+
   document.querySelectorAll("#columnToggle [data-col-toggle]").forEach(cb => {
     cb.addEventListener("change", () => {
       const col = cb.dataset.colToggle;
@@ -852,6 +905,41 @@
     activeAgentId = agentSelect.value;
     render();
   });
+  const agentTableBody = document.getElementById("agentTableBody");
+  if (agentTableBody) {
+    agentTableBody.addEventListener("keydown", e => {
+      const tag = e.target && e.target.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        tag === "BUTTON" ||
+        tag === "A" ||
+        (e.target && e.target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const row = e.target.closest("tr[data-ticket-id]");
+      if (!row) return;
+      const rows = Array.from(agentTableBody.querySelectorAll("tr[data-ticket-id]"));
+      if (!rows.length) return;
+      const idx = rows.indexOf(row);
+      if (idx === -1) return;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        rows[Math.min(idx + 1, rows.length - 1)].focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        rows[Math.max(idx - 1, 0)].focus();
+      } else if (e.key === "Enter" && e.target === row) {
+        e.preventDefault();
+        openWorkModal(row.dataset.ticketId);
+      }
+    });
+  }
+
   agentSearch.addEventListener("input", render);
   agentSearch.addEventListener("keydown", e => {
     if (e.key === "Escape" && agentSearch.value !== "") {

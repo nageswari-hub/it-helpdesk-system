@@ -33,8 +33,28 @@
     return /^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : "";
   }
 
+<<<<<<< HEAD
 =======
 >>>>>>> Stashed changes
+=======
+  let lastTriggerEl = null;
+
+  function openModal(modal, focusTarget) {
+    lastTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modal.classList.add("open");
+    if (focusTarget) setTimeout(() => focusTarget.focus(), 0);
+  }
+
+  function closeModal(modal) {
+    if (!modal.classList.contains("open")) return;
+    modal.classList.remove("open");
+    if (lastTriggerEl && document.contains(lastTriggerEl)) {
+      lastTriggerEl.focus();
+      lastTriggerEl = null;
+    }
+  }
+
+>>>>>>> ee0340108c86e5b8ec433dd302dc91570bd2380c
   let currentUserId = "u1";
   let selectedTicketId = null;
 
@@ -486,7 +506,7 @@
       createModal.classList.add("open");
     });
 
-    detailModal.classList.add("open");
+    openModal(detailModal, document.getElementById("closeDetailModal"));
   }
 
   function render() {
@@ -724,10 +744,41 @@
     document.getElementById("createTicketForm").reset();
     resetCreateFormState();
     restoreDraft();
-    createModal.classList.add("open");
+    openModal(createModal, titleInput);
   });
-  document.getElementById("closeCreateModal").addEventListener("click", () => createModal.classList.remove("open"));
-  document.getElementById("closeDetailModal").addEventListener("click", () => detailModal.classList.remove("open"));
+  document.getElementById("closeCreateModal").addEventListener("click", () => closeModal(createModal));
+  document.getElementById("closeDetailModal").addEventListener("click", () => closeModal(detailModal));
+
+  [createModal, detailModal].forEach(modal => {
+    modal.addEventListener("click", e => {
+      if (e.target === modal) closeModal(modal);
+    });
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (createModal.classList.contains("open")) closeModal(createModal);
+      else if (detailModal.classList.contains("open")) closeModal(detailModal);
+      else if (notifPanel.style.display !== "none") {
+        notifPanel.style.display = "none";
+        notifBellBtn.focus();
+      }
+      return;
+    }
+
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(tag);
+    if (isTyping || createModal.classList.contains("open") || detailModal.classList.contains("open")) return;
+
+    if (e.key === "/") {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    } else if (e.key === "n" || e.key === "N") {
+      e.preventDefault();
+      document.getElementById("newTicketBtn").click();
+    }
+  });
 
   document.getElementById("createTicketForm").addEventListener("submit", async e => {
     e.preventDefault();
@@ -751,7 +802,7 @@
       clearDraft();
       e.target.reset();
       resetCreateFormState();
-      createModal.classList.remove("open");
+      closeModal(createModal);
       render();
       showToast(`Ticket ${created.id} submitted.`);
     } catch (err) {
