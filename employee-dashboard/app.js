@@ -210,20 +210,78 @@
   statusFilter.addEventListener("change", render);
   kbSearch.addEventListener("input", () => renderKb(load()));
 
-  document.getElementById("newTicketBtn").addEventListener("click", () => createModal.classList.add("open"));
+  const titleInput = document.getElementById("ticketTitle");
+  const descInput = document.getElementById("ticketDescription");
+  const titleCounter = document.getElementById("titleCounter");
+  const descCounter = document.getElementById("descCounter");
+  const titleError = document.getElementById("titleError");
+  const descError = document.getElementById("descError");
+
+  function updateCounters() {
+    titleCounter.textContent = `${titleInput.value.length} / 100`;
+    descCounter.textContent = `${descInput.value.length} / 1000`;
+  }
+
+  function validateTicketForm() {
+    const title = titleInput.value.trim();
+    const desc = descInput.value.trim();
+    let valid = true;
+
+    if (title.length < 5) {
+      titleError.textContent = "Issue title must be at least 5 characters (excluding spaces).";
+      titleError.style.display = "block";
+      valid = false;
+    } else {
+      titleError.style.display = "none";
+    }
+
+    if (desc.length < 15) {
+      descError.textContent = "Description must be at least 15 characters with issue details.";
+      descError.style.display = "block";
+      valid = false;
+    } else {
+      descError.style.display = "none";
+    }
+
+    return valid;
+  }
+
+  function resetCreateFormState() {
+    titleError.style.display = "none";
+    descError.style.display = "none";
+    updateCounters();
+  }
+
+  titleInput.addEventListener("input", () => {
+    updateCounters();
+    if (titleInput.value.trim().length >= 5) titleError.style.display = "none";
+  });
+
+  descInput.addEventListener("input", () => {
+    updateCounters();
+    if (descInput.value.trim().length >= 15) descError.style.display = "none";
+  });
+
+  document.getElementById("newTicketBtn").addEventListener("click", () => {
+    resetCreateFormState();
+    createModal.classList.add("open");
+  });
   document.getElementById("closeCreateModal").addEventListener("click", () => createModal.classList.remove("open"));
   document.getElementById("closeDetailModal").addEventListener("click", () => detailModal.classList.remove("open"));
 
   document.getElementById("createTicketForm").addEventListener("submit", e => {
     e.preventDefault();
+    if (!validateTicketForm()) return;
+
     createTicket({
-      title: document.getElementById("ticketTitle").value,
+      title: titleInput.value.trim(),
       category: document.getElementById("ticketCategory").value,
       priority: document.getElementById("ticketPriority").value,
-      description: document.getElementById("ticketDescription").value,
+      description: descInput.value.trim(),
       createdById: currentUserId
     });
     e.target.reset();
+    resetCreateFormState();
     createModal.classList.remove("open");
     render();
   });
