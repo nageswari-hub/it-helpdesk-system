@@ -261,7 +261,17 @@
         runAsyncAction(
           `claim:${ticketId}`,
           () => {
-            const currentAgent = data.users.find(u => u.id === activeAgentId);
+            const latestData = load();
+            const latestTicket = latestData && Array.isArray(latestData.tickets)
+              ? latestData.tickets.find(t => t.id === ticketId)
+              : null;
+            if (!latestTicket) {
+              throw new Error(`Ticket ${ticketId} is no longer available.`);
+            }
+            if (latestTicket.assignedToId) {
+              throw new Error(`${ticketId} is already assigned to ${latestTicket.assignedToName || "another agent"}.`);
+            }
+            const currentAgent = latestData.users.find(u => u.id === activeAgentId);
             if (!currentAgent) throw new Error("No active agent selected.");
             return updateTicket(ticketId, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
           },
@@ -272,7 +282,7 @@
             },
             onError: err => {
               showActionFeedback(err && err.message ? err.message : `Failed to claim ${ticketId}.`, true);
-              controls.forEach(el => { el.disabled = false; });
+              render();
             }
           }
         );
