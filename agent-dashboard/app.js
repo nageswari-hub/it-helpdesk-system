@@ -74,6 +74,8 @@
   let activeAgentId = "u3";
   let currentTab = "ALL";
   let currentView = "table";
+  let isDragUpdating = false;
+  const SUPPORTED_STATUSES = ["Open", "In Progress", "Waiting on User", "Resolved"];
 
   const agentSelect = document.getElementById("agentSelect");
   const agentSearch = document.getElementById("agentSearch");
@@ -295,7 +297,7 @@
           ${colTickets.length ? colTickets.map(t => {
             const sla = getSlaState(t, data.slaPolicies);
             return `
-              <div class="kanban-card">
+              <div class="kanban-card" draggable="true" data-ticket-id="${escapeHtml(t.id)}" data-ticket-status="${escapeHtml(t.status)}">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:0.35rem; flex-wrap:wrap;">
                   <strong>${escapeHtml(t.id)}</strong>
                   <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}">${escapeHtml(sla.text)}</span>
@@ -321,6 +323,73 @@
     }).join("");
 
     bindRowActionHandlers(kanbanBoard, data);
+    bindKanbanDragAndDrop(kanbanBoard, data);
+  }
+
+  function bindKanbanDragAndDrop(board, data) {
+    board.querySelectorAll(".kanban-card[draggable='true']").forEach(card => {
+      card.addEventListener("dragstart", e => {
+        if (isDragUpdating) {
+          e.preventDefault();
+          return;
+        }
+        e.dataTransfer.setData("text/plain", card.dataset.ticketId || "");
+        e.dataTransfer.effectAllowed = "move";
+        card.classList.add("dragging");
+      });
+
+      card.addEventListener("dragend", () => {
+        card.classList.remove("dragging");
+        board.querySelectorAll(".kanban-column.drag-over").forEach(col => col.classList.remove("drag-over"));
+      });
+    });
+
+    board.querySelectorAll(".kanban-column").forEach(col => {
+      col.addEventListener("dragover", e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        col.classList.add("drag-over");
+      });
+
+      col.addEventListener("dragleave", e => {
+        if (!col.contains(e.relatedTarget)) {
+          col.classList.remove("drag-over");
+        }
+      });
+
+      col.addEventListener("drop", e => {
+        e.preventDefault();
+        col.classList.remove("drag-over");
+        if (isDragUpdating) return;
+
+        const ticketId = e.dataTransfer.getData("text/plain");
+        const targetStatus = col.dataset.statusCol;
+        if (!ticketId || !SUPPORTED_STATUSES.includes(targetStatus)) {
+          showActionFeedback("Invalid drop target status.", true);
+          return;
+        }
+
+        const tickets = Array.isArray(data && data.tickets) ? data.tickets : [];
+        const ticket = tickets.find(t => t.id === ticketId);
+        if (!ticket || ticket.status === targetStatus) return;
+
+        isDragUpdating = true;
+        try {
+          const currentAgent = data.users.find(u => u.id === activeAgentId);
+          const updated = updateTicket(ticketId, { status: targetStatus }, currentAgent ? currentAgent.name : "Support Agent");
+          if (!updated) {
+            showActionFeedback(`Failed to move ${ticketId} to ${targetStatus}.`, true);
+            return;
+          }
+          showActionFeedback(`Moved ${ticketId} to ${targetStatus}.`);
+          render();
+        } catch (err) {
+          showActionFeedback(`Error moving ${ticketId} to ${targetStatus}.`, true);
+        } finally {
+          isDragUpdating = false;
+        }
+      });
+    });
   }
 
   function openWorkModal(ticketId) {
