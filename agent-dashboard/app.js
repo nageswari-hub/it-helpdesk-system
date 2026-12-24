@@ -372,7 +372,7 @@
     tbody.innerHTML = sorted.map(t => {
       const sla = getSlaState(t, data.slaPolicies);
       return `
-        <tr>
+        <tr tabindex="0" data-ticket-id="${escapeHtml(t.id)}">
           <td><input type="checkbox" class="ticket-select-cb" data-select-ticket="${escapeHtml(t.id)}" ${selectedTicketIds.has(t.id) ? "checked" : ""} aria-label="Select ${escapeHtml(t.id)}" /></td>
           <td>
             <strong>${escapeHtml(t.id)}</strong>
@@ -852,6 +852,41 @@
     activeAgentId = agentSelect.value;
     render();
   });
+  const agentTableBody = document.getElementById("agentTableBody");
+  if (agentTableBody) {
+    agentTableBody.addEventListener("keydown", e => {
+      const tag = e.target && e.target.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        tag === "BUTTON" ||
+        tag === "A" ||
+        (e.target && e.target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const row = e.target.closest("tr[data-ticket-id]");
+      if (!row) return;
+      const rows = Array.from(agentTableBody.querySelectorAll("tr[data-ticket-id]"));
+      if (!rows.length) return;
+      const idx = rows.indexOf(row);
+      if (idx === -1) return;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        rows[Math.min(idx + 1, rows.length - 1)].focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        rows[Math.max(idx - 1, 0)].focus();
+      } else if (e.key === "Enter" && e.target === row) {
+        e.preventDefault();
+        openWorkModal(row.dataset.ticketId);
+      }
+    });
+  }
+
   agentSearch.addEventListener("input", render);
   agentSearch.addEventListener("keydown", e => {
     if (e.key === "Escape" && agentSearch.value !== "") {
