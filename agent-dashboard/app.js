@@ -818,6 +818,11 @@
     progressWrap.style.display = "block";
     progressWrap.setAttribute("aria-valuenow", String(pct));
     progressBar.style.width = `${pct}%`;
+
+    const scrollTopBtn = document.getElementById("detailScrollTopBtn");
+    if (scrollTopBtn) {
+      scrollTopBtn.style.display = bodyEl.scrollTop > 120 ? "inline-flex" : "none";
+    }
   }
 
   function renderTabCounts(data) {
@@ -1112,6 +1117,14 @@
       updateDetailReadingProgress();
     }
   });
+
+  const detailScrollTopBtn = document.getElementById("detailScrollTopBtn");
+  if (detailScrollTopBtn && workModalBodyEl) {
+    detailScrollTopBtn.addEventListener("click", () => {
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      workModalBodyEl.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+    });
+  }
 
   const printTicketDetailsBtn = document.getElementById("printTicketDetails");
   if (printTicketDetailsBtn) {
