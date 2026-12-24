@@ -304,6 +304,43 @@
   const titleError = document.getElementById("titleError");
   const descError = document.getElementById("descError");
 
+  const kbSuggestionsBox = document.createElement("div");
+  kbSuggestionsBox.id = "kbSuggestionsBox";
+  kbSuggestionsBox.style.marginTop = "0.45rem";
+  titleError.insertAdjacentElement("afterend", kbSuggestionsBox);
+
+  function updateKbSuggestions() {
+    const terms = titleInput.value.trim().toLowerCase().split(/\s+/).filter(w => w.length >= 3);
+    if (!terms.length) {
+      kbSuggestionsBox.innerHTML = "";
+      return;
+    }
+    const articles = load().kbArticles || [];
+    const matches = articles.filter(a => {
+      const hay = `${a.title} ${a.solution} ${a.category}`.toLowerCase();
+      return terms.some(term => hay.includes(term));
+    }).slice(0, 2);
+
+    if (!matches.length) {
+      kbSuggestionsBox.innerHTML = "";
+      return;
+    }
+
+    kbSuggestionsBox.innerHTML = `
+      <div class="comment-item" style="background:#eff6ff; border-color:#bfdbfe; margin:0;">
+        <div class="comment-meta">
+          <strong>💡 Quick Self-Help Suggestions</strong>
+          <span>Try before submitting</span>
+        </div>
+        ${matches.map(m => `
+          <div style="font-size:0.82rem; margin-top:0.35rem;">
+            <strong>${escapeHtml(m.title)}:</strong> ${escapeHtml(m.solution)}
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
   function updateSlaPreview() {
     const policies = load().slaPolicies || {};
     const prio = prioritySelect.value;
@@ -347,6 +384,7 @@
   function resetCreateFormState() {
     titleError.style.display = "none";
     descError.style.display = "none";
+    kbSuggestionsBox.innerHTML = "";
     updateCounters();
     updateSlaPreview();
   }
@@ -355,6 +393,7 @@
 
   titleInput.addEventListener("input", () => {
     updateCounters();
+    updateKbSuggestions();
     if (titleInput.value.trim().length >= 5) titleError.style.display = "none";
   });
 
