@@ -1,15 +1,16 @@
 (function () {
   const {
     load,
-    patch,
-    createTicket,
-    updateTicket,
-    addComment,
     statusBadgeClass,
     priorityBadgeClass,
     formatTimeAgo,
     escapeHtml
   } = window.HelpdeskStore;
+  const Service = window.EmployeeService;
+  const patch = (...args) => Service.patch(...args);
+  const createTicket = (...args) => Service.createTicket(...args);
+  const updateTicket = (...args) => Service.updateTicket(...args);
+  const addComment = (...args) => Service.addComment(...args);
 
   let currentUserId = "u1";
   let selectedTicketId = null;
@@ -209,7 +210,7 @@
     }).join("");
 
     container.querySelectorAll("[data-kb-vote]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const kbId = btn.dataset.kbVote;
         const freshVotes = loadKbVotes();
         const voteKey = `${currentUserId}:${kbId}`;
@@ -218,7 +219,7 @@
         else delete freshVotes[voteKey];
         localStorage.setItem(KB_VOTES_KEY, JSON.stringify(freshVotes));
 
-        patch(d => {
+        await patch(d => {
           const art = d.kbArticles.find(x => x.id === kbId);
           if (art) {
             art.helpfulCount = Math.max(0, (art.helpfulCount || 0) + (nextVoted ? 1 : -1));
@@ -380,22 +381,22 @@
       </form>
     `;
 
-    document.getElementById("replyForm").addEventListener("submit", e => {
+    document.getElementById("replyForm").addEventListener("submit", async e => {
       e.preventDefault();
       const user = data.users.find(u => u.id === currentUserId);
       const text = document.getElementById("replyText").value;
-      addComment(ticket.id, { author: user.name, role: user.role, text, internal: false });
+      await addComment(ticket.id, { author: user.name, role: user.role, text, internal: false });
       if (ticket.status === "Waiting on User") {
-        updateTicket(ticket.id, { status: "In Progress" }, user.name);
+        await updateTicket(ticket.id, { status: "In Progress" }, user.name);
       }
       openTicketDetail(ticket.id);
       render();
     });
 
     document.querySelectorAll("[data-rate]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
-        updateTicket(ticket.id, { rating: Number(btn.dataset.rate) }, user.name);
+        await updateTicket(ticket.id, { rating: Number(btn.dataset.rate) }, user.name);
         openTicketDetail(ticket.id);
         render();
       });
@@ -403,10 +404,10 @@
 
     const saveCommentBtn = document.getElementById("saveRatingCommentBtn");
     if (saveCommentBtn) {
-      saveCommentBtn.addEventListener("click", () => {
+      saveCommentBtn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
         const commentVal = document.getElementById("ratingCommentInput").value.trim();
-        patch(d => {
+        await patch(d => {
           const t = d.tickets.find(x => x.id === ticket.id);
           if (t) t.ratingComment = commentVal;
         }, user.name, `Submitted CSAT feedback on ${ticket.id}`);
@@ -417,9 +418,9 @@
 
     const reopenBtn = document.getElementById("reopenBtn");
     if (reopenBtn) {
-      reopenBtn.addEventListener("click", () => {
+      reopenBtn.addEventListener("click", async () => {
         const user = data.users.find(u => u.id === currentUserId);
-        updateTicket(ticket.id, { status: "Open" }, user.name);
+        await updateTicket(ticket.id, { status: "Open" }, user.name);
         openTicketDetail(ticket.id);
         render();
       });
@@ -678,11 +679,11 @@
   document.getElementById("closeCreateModal").addEventListener("click", () => createModal.classList.remove("open"));
   document.getElementById("closeDetailModal").addEventListener("click", () => detailModal.classList.remove("open"));
 
-  document.getElementById("createTicketForm").addEventListener("submit", e => {
+  document.getElementById("createTicketForm").addEventListener("submit", async e => {
     e.preventDefault();
     if (!validateTicketForm()) return;
 
-    const created = createTicket({
+    const created = await createTicket({
       title: titleInput.value.trim(),
       category: categorySelect.value,
       priority: prioritySelect.value,
@@ -691,7 +692,7 @@
     });
     if (pendingAttachment && created) {
       const attachmentCopy = pendingAttachment;
-      patch(d => {
+      await patch(d => {
         const target = d.tickets.find(t => t.id === created.id);
         if (target) target.attachment = attachmentCopy;
       });
