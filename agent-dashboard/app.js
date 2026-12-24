@@ -1004,7 +1004,39 @@
     assigneeFilter.value = "ALL";
     render();
   });
-  document.getElementById("closeWorkModal").addEventListener("click", () => workModal.classList.remove("open"));
+  const toggleModalFullscreenBtn = document.getElementById("toggleModalFullscreen");
+  const workModalDialog = workModal ? workModal.querySelector(".modal") : null;
+
+  function setModalFullscreen(expanded) {
+    if (!workModalDialog || !toggleModalFullscreenBtn) return;
+    workModalDialog.classList.toggle("modal-fullscreen", expanded);
+    toggleModalFullscreenBtn.textContent = expanded ? "Exit Full Screen" : "Expand";
+    toggleModalFullscreenBtn.setAttribute(
+      "aria-label",
+      expanded ? "Exit full screen ticket details" : "Expand ticket details to full screen"
+    );
+  }
+
+  if (toggleModalFullscreenBtn) {
+    toggleModalFullscreenBtn.addEventListener("click", () => {
+      const isExpanded = workModalDialog && workModalDialog.classList.contains("modal-fullscreen");
+      setModalFullscreen(!isExpanded);
+    });
+  }
+
+  document.getElementById("closeWorkModal").addEventListener("click", () => {
+    setModalFullscreen(false);
+    workModal.classList.remove("open");
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && workModal && workModal.classList.contains("open")) {
+      if (workModalDialog && workModalDialog.classList.contains("modal-fullscreen")) {
+        e.preventDefault();
+        setModalFullscreen(false);
+      }
+    }
+  });
   let lastCrossTabAlertAt = 0;
   window.addEventListener("storage", e => {
     if (e && e.key && e.key !== "it_helpdesk_system_v1") return;

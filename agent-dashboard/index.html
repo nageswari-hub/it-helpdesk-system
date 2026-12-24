@@ -131,7 +131,10 @@
     <div class="modal">
       <div class="modal-header">
         <h3 id="workModalTitle">Work Ticket</h3>
-        <button class="btn btn-secondary btn-sm" id="closeWorkModal">Close</button>
+        <div class="toolbar" style="gap:0.4rem;">
+          <button type="button" class="btn btn-secondary btn-sm" id="toggleModalFullscreen" aria-label="Expand ticket details to full screen">Expand</button>
+          <button class="btn btn-secondary btn-sm" id="closeWorkModal">Close</button>
+        </div>
       </div>
       <div class="modal-body" id="workModalBody"></div>
     </div>
