@@ -62,6 +62,14 @@
     }
   }
 
+  function debounce(fn, delayMs = 150) {
+    let timerId = null;
+    return function (...args) {
+      clearTimeout(timerId);
+      timerId = setTimeout(() => fn.apply(this, args), delayMs);
+    };
+  }
+
   let currentUserId = "u1";
   let selectedTicketId = null;
 
@@ -586,10 +594,15 @@
     currentPage = 1;
     render();
   });
-  searchInput.addEventListener("input", () => {
+  const debouncedTicketSearch = debounce(() => {
     currentPage = 1;
-    render();
-  });
+    const myTickets = load().tickets.filter(t => t.createdById === currentUserId);
+    renderTable(myTickets);
+  }, 150);
+
+  const debouncedKbSearch = debounce(() => renderKb(load()), 150);
+
+  searchInput.addEventListener("input", debouncedTicketSearch);
   statusFilter.addEventListener("change", () => {
     currentPage = 1;
     render();
@@ -623,7 +636,7 @@
       render();
     });
   });
-  kbSearch.addEventListener("input", () => renderKb(load()));
+  kbSearch.addEventListener("input", debouncedKbSearch);
 
   const titleInput = document.getElementById("ticketTitle");
   const descInput = document.getElementById("ticketDescription");
@@ -810,9 +823,11 @@
     saveDraft();
   });
 
+  const debouncedKbSuggestions = debounce(updateKbSuggestions, 150);
+
   titleInput.addEventListener("input", () => {
     updateCounters();
-    updateKbSuggestions();
+    debouncedKbSuggestions();
     saveDraft();
     if (titleInput.value.trim().length >= 5) titleError.style.display = "none";
   });
