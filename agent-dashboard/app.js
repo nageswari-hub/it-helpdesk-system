@@ -797,6 +797,27 @@
     });
 
     workModal.classList.add("open");
+    updateDetailReadingProgress();
+  }
+
+  function updateDetailReadingProgress() {
+    const progressWrap = document.getElementById("detailReadingProgress");
+    const progressBar = document.getElementById("detailReadingProgressBar");
+    const bodyEl = document.getElementById("workModalBody");
+    if (!progressWrap || !progressBar || !bodyEl) return;
+
+    const maxScroll = bodyEl.scrollHeight - bodyEl.clientHeight;
+    if (maxScroll <= 0) {
+      progressWrap.style.display = "none";
+      progressWrap.setAttribute("aria-valuenow", "0");
+      progressBar.style.width = "0%";
+      return;
+    }
+
+    const pct = Math.min(100, Math.max(0, Math.round((bodyEl.scrollTop / maxScroll) * 100)));
+    progressWrap.style.display = "block";
+    progressWrap.setAttribute("aria-valuenow", String(pct));
+    progressBar.style.width = `${pct}%`;
   }
 
   function renderTabCounts(data) {
@@ -1081,6 +1102,16 @@
       expanded ? "Exit full screen ticket details" : "Expand ticket details to full screen"
     );
   }
+
+  const workModalBodyEl = document.getElementById("workModalBody");
+  if (workModalBodyEl) {
+    workModalBodyEl.addEventListener("scroll", updateDetailReadingProgress);
+  }
+  window.addEventListener("resize", () => {
+    if (workModal && workModal.classList.contains("open")) {
+      updateDetailReadingProgress();
+    }
+  });
 
   const printTicketDetailsBtn = document.getElementById("printTicketDetails");
   if (printTicketDetailsBtn) {
