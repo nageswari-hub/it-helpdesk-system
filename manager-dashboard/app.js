@@ -9,6 +9,7 @@
   } = window.HelpdeskStore;
 
   const categoryFilter = document.getElementById("categoryFilter");
+  const timeWindowFilter = document.getElementById("timeWindowFilter");
 
   function renderCategoryDropdown(data) {
     const prev = categoryFilter.value || "ALL";
@@ -17,9 +18,33 @@
     categoryFilter.value = data.categories.includes(prev) ? prev : "ALL";
   }
 
+  function matchesTimeWindow(ticket, windowValue, now) {
+    if (!windowValue || windowValue === "ALL") return true;
+    const createdMs = ticket && ticket.createdAt ? Date.parse(ticket.createdAt) : NaN;
+    if (Number.isNaN(createdMs)) return false;
+
+    if (windowValue === "TODAY") {
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      return createdMs >= startOfToday;
+    }
+    if (windowValue === "7D") {
+      return createdMs >= now.getTime() - 7 * 24 * 60 * 60 * 1000;
+    }
+    if (windowValue === "30D") {
+      return createdMs >= now.getTime() - 30 * 24 * 60 * 60 * 1000;
+    }
+    return true;
+  }
+
   function getFilteredTickets(data) {
+    const tickets = Array.isArray(data && data.tickets) ? data.tickets : [];
     const cat = categoryFilter.value;
-    return cat === "ALL" ? data.tickets : data.tickets.filter(t => t.category === cat);
+    const windowVal = timeWindowFilter.value;
+    const now = new Date();
+    return tickets.filter(t => {
+      const catMatch = cat === "ALL" || t.category === cat;
+      return catMatch && matchesTimeWindow(t, windowVal, now);
+    });
   }
 
   function renderKpis(tickets, policies) {
@@ -67,12 +92,17 @@
     }).join("");
   }
 
-  function renderWorkload(data) {
-    const agents = data.users.filter(u => u.role === "Support Agent");
+  function renderWorkload(data, tickets) {
+    const users = Array.isArray(data && data.users) ? data.users : [];
+    const agents = users.filter(u => u.role === "Support Agent");
     const tbody = document.getElementById("workloadBody");
+    if (!agents.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No agents found.</td></tr>`;
+      return;
+    }
     tbody.innerHTML = agents.map(a => {
-      const active = data.tickets.filter(t => t.assignedToId === a.id && t.status !== "Resolved").length;
-      const resolved = data.tickets.filter(t => t.assignedToId === a.id && t.status === "Resolved").length;
+      const active = tickets.filter(t => t.assignedToId === a.id && t.status !== "Resolved").length;
+      const resolved = tickets.filter(t => t.assignedToId === a.id && t.status === "Resolved").length;
       const statusTag = active >= 4
         ? `<span class="badge prio-critical">High Load</span>`
         : `<span class="badge badge-resolved">Available</span>`;
@@ -175,11 +205,12 @@
     const prioCounts = ["Critical", "High", "Medium", "Low"].map(p => [p, tickets.filter(t => t.priority === p).length]);
     renderBarChart("priorityChart", prioCounts, tickets.length, "#d97706");
 
-    renderWorkload(data);
+    renderWorkload(data, tickets);
     renderTicketsTable(data, tickets);
   }
 
   categoryFilter.addEventListener("change", render);
+  timeWindowFilter.addEventListener("change", render);
   document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
   window.addEventListener("storage", render);
 
