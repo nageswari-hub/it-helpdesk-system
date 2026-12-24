@@ -183,3 +183,17 @@ select:disabled {
   margin: 0 !important;
   border-radius: 0 !important;
 }
+
+.modal.reading-mode #workModalBody nav[aria-label="Ticket detail sections"],
+.modal.reading-mode #workModalBody .form-row,
+.modal.reading-mode #workModalBody .form-group,
+.modal.reading-mode #workModalBody .toolbar,
+.modal.reading-mode #workModalBody [data-copy-field],
+.modal.reading-mode #workModalBody [data-toggle-section],
+.modal.reading-mode #workModalBody #agentCommentForm {
+  display: none !important;
+}
+
+.modal.reading-mode #workModalBody {
+  line-height: 1.6;
+}
