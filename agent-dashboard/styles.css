@@ -111,6 +111,34 @@
     box-shadow: none !important;
     overflow: visible !important;
   }
+
+  body.printing-ticket .page-header,
+  body.printing-ticket .card {
+    display: none !important;
+  }
+
+  body.printing-ticket #workModal.modal-backdrop {
+    display: block !important;
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  body.printing-ticket #workModal .modal {
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  body.printing-ticket #workModal .modal-header .toolbar,
+  body.printing-ticket #workModalBody nav[aria-label="Ticket detail sections"],
+  body.printing-ticket #workModalBody .toolbar,
+  body.printing-ticket #workModalBody [data-copy-field],
+  body.printing-ticket #workModalBody [data-toggle-section],
+  body.printing-ticket #workModalBody #agentCommentForm {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
