@@ -158,6 +158,16 @@
     });
   }
 
+  const KB_VOTES_KEY = "employee_kb_votes_v1";
+
+  function loadKbVotes() {
+    try {
+      return JSON.parse(localStorage.getItem(KB_VOTES_KEY) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+
   function renderKb(data) {
     const q = kbSearch.value.trim().toLowerCase();
     const items = data.kbArticles.filter(a =>
@@ -168,15 +178,44 @@
       container.innerHTML = `<div class="empty-state">No matching articles found.</div>`;
       return;
     }
-    container.innerHTML = items.map(a => `
-      <div class="comment-item">
-        <div class="comment-meta">
-          <strong>${escapeHtml(a.title)}</strong>
-          <span>${escapeHtml(a.category)}</span>
+    const votes = loadKbVotes();
+    container.innerHTML = items.map(a => {
+      const voteKey = `${currentUserId}:${a.id}`;
+      const voted = Boolean(votes[voteKey]);
+      const count = a.helpfulCount || 0;
+      return `
+        <div class="comment-item">
+          <div class="comment-meta">
+            <strong>${escapeHtml(a.title)}</strong>
+            <span>${escapeHtml(a.category)}</span>
+          </div>
+          <p style="font-size:0.84rem; margin-bottom:0.45rem;">${escapeHtml(a.solution)}</p>
+          <button type="button" class="btn btn-sm ${voted ? "btn-primary" : "btn-secondary"}" data-kb-vote="${a.id}">
+            👍 Helpful (${count})
+          </button>
         </div>
-        <p style="font-size:0.84rem;">${escapeHtml(a.solution)}</p>
-      </div>
-    `).join("");
+      `;
+    }).join("");
+
+    container.querySelectorAll("[data-kb-vote]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const kbId = btn.dataset.kbVote;
+        const freshVotes = loadKbVotes();
+        const voteKey = `${currentUserId}:${kbId}`;
+        const nextVoted = !freshVotes[voteKey];
+        if (nextVoted) freshVotes[voteKey] = true;
+        else delete freshVotes[voteKey];
+        localStorage.setItem(KB_VOTES_KEY, JSON.stringify(freshVotes));
+
+        patch(d => {
+          const art = d.kbArticles.find(x => x.id === kbId);
+          if (art) {
+            art.helpfulCount = Math.max(0, (art.helpfulCount || 0) + (nextVoted ? 1 : -1));
+          }
+        });
+        renderKb(load());
+      });
+    });
   }
 
   function renderStatusStepper(status) {
