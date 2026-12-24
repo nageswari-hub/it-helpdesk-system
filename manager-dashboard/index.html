@@ -32,7 +32,13 @@
         <p>Monitor team performance, rebalance agent workloads, and export ticket reports.</p>
       </div>
       <div class="toolbar">
-        <select id="categoryFilter">
+        <select id="timeWindowFilter" aria-label="Time window filter">
+          <option value="ALL">All Time</option>
+          <option value="TODAY">Today</option>
+          <option value="7D">Last 7 Days</option>
+          <option value="30D">Last 30 Days</option>
+        </select>
+        <select id="categoryFilter" aria-label="Category filter">
           <option value="ALL">All Categories</option>
         </select>
         <button id="exportCsvBtn" class="btn btn-primary">Export CSV Report</button>
