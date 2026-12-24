@@ -73,6 +73,7 @@
 
   let activeAgentId = "u3";
   let currentTab = "ALL";
+  let currentView = "table";
 
   const agentSelect = document.getElementById("agentSelect");
   const agentSearch = document.getElementById("agentSearch");
@@ -82,6 +83,8 @@
   const assigneeFilter = document.getElementById("assigneeFilter");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const queueActionFeedback = document.getElementById("queueActionFeedback");
+  const tableWrap = document.querySelector(".table-wrap");
+  const kanbanBoard = document.getElementById("agentKanbanBoard");
   const workModal = document.getElementById("workModal");
 
   function renderAssigneeCell(ticket) {
@@ -153,7 +156,7 @@
     assigneeFilter.value = validAssignees.has(currentAssignee) ? currentAssignee : "ALL";
   }
 
-  function renderTable(data) {
+  function getFilteredSortedTickets(data) {
     const q = agentSearch.value.trim().toLowerCase();
     const status = statusFilter.value;
     const prio = priorityFilter.value;
@@ -175,9 +178,70 @@
       return true;
     });
 
-    const sorted = [...filtered].sort(
+    return [...filtered].sort(
       (a, b) => getPriorityRank(a && a.priority) - getPriorityRank(b && b.priority)
     );
+  }
+
+  function bindRowActionHandlers(container, data) {
+    container.querySelectorAll("[data-claim]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const host = btn.closest("tr, .kanban-card");
+        const controls = host ? host.querySelectorAll("button, select") : [btn];
+        controls.forEach(el => { el.disabled = true; });
+        try {
+          const currentAgent = data.users.find(u => u.id === activeAgentId);
+          if (!currentAgent) {
+            showActionFeedback("No active agent selected.", true);
+            controls.forEach(el => { el.disabled = false; });
+            return;
+          }
+          const updated = updateTicket(btn.dataset.claim, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
+          if (!updated) {
+            showActionFeedback(`Failed to claim ${btn.dataset.claim}.`, true);
+            controls.forEach(el => { el.disabled = false; });
+            return;
+          }
+          showActionFeedback(`Claimed ${btn.dataset.claim} and set to In Progress.`);
+          render();
+        } catch (err) {
+          showActionFeedback(`Error claiming ${btn.dataset.claim}.`, true);
+          controls.forEach(el => { el.disabled = false; });
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-row-status]").forEach(select => {
+      select.addEventListener("change", () => {
+        const ticketId = select.dataset.rowStatus;
+        const newStatus = select.value;
+        const host = select.closest("tr, .kanban-card");
+        const controls = host ? host.querySelectorAll("button, select") : [select];
+        controls.forEach(el => { el.disabled = true; });
+        try {
+          const currentAgent = data.users.find(u => u.id === activeAgentId);
+          const updated = updateTicket(ticketId, { status: newStatus }, currentAgent ? currentAgent.name : "Support Agent");
+          if (!updated) {
+            showActionFeedback(`Failed to update status for ${ticketId}.`, true);
+            controls.forEach(el => { el.disabled = false; });
+            return;
+          }
+          showActionFeedback(`Updated ${ticketId} status to ${newStatus}.`);
+          render();
+        } catch (err) {
+          showActionFeedback(`Error updating ${ticketId}.`, true);
+          controls.forEach(el => { el.disabled = false; });
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-work]").forEach(btn => {
+      btn.addEventListener("click", () => openWorkModal(btn.dataset.work));
+    });
+  }
+
+  function renderTable(data) {
+    const sorted = getFilteredSortedTickets(data);
 
     const tbody = document.getElementById("agentTableBody");
     if (!sorted.length) {
@@ -212,60 +276,51 @@
       `;
     }).join("");
 
-    tbody.querySelectorAll("[data-claim]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const row = btn.closest("tr");
-        const controls = row ? row.querySelectorAll("button, select") : [btn];
-        controls.forEach(el => { el.disabled = true; });
-        try {
-          const currentAgent = data.users.find(u => u.id === activeAgentId);
-          if (!currentAgent) {
-            showActionFeedback("No active agent selected.", true);
-            controls.forEach(el => { el.disabled = false; });
-            return;
-          }
-          const updated = updateTicket(btn.dataset.claim, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
-          if (!updated) {
-            showActionFeedback(`Failed to claim ${btn.dataset.claim}.`, true);
-            controls.forEach(el => { el.disabled = false; });
-            return;
-          }
-          showActionFeedback(`Claimed ${btn.dataset.claim} and set to In Progress.`);
-          render();
-        } catch (err) {
-          showActionFeedback(`Error claiming ${btn.dataset.claim}.`, true);
-          controls.forEach(el => { el.disabled = false; });
-        }
-      });
-    });
+    bindRowActionHandlers(tbody, data);
+  }
 
-    tbody.querySelectorAll("[data-row-status]").forEach(select => {
-      select.addEventListener("change", () => {
-        const ticketId = select.dataset.rowStatus;
-        const newStatus = select.value;
-        const row = select.closest("tr");
-        const controls = row ? row.querySelectorAll("button, select") : [select];
-        controls.forEach(el => { el.disabled = true; });
-        try {
-          const currentAgent = data.users.find(u => u.id === activeAgentId);
-          const updated = updateTicket(ticketId, { status: newStatus }, currentAgent ? currentAgent.name : "Support Agent");
-          if (!updated) {
-            showActionFeedback(`Failed to update status for ${ticketId}.`, true);
-            controls.forEach(el => { el.disabled = false; });
-            return;
-          }
-          showActionFeedback(`Updated ${ticketId} status to ${newStatus}.`);
-          render();
-        } catch (err) {
-          showActionFeedback(`Error updating ${ticketId}.`, true);
-          controls.forEach(el => { el.disabled = false; });
-        }
-      });
-    });
+  function renderKanban(data) {
+    if (!kanbanBoard) return;
+    const sorted = getFilteredSortedTickets(data);
+    const statuses = ["Open", "In Progress", "Waiting on User", "Resolved"];
 
-    tbody.querySelectorAll("[data-work]").forEach(btn => {
-      btn.addEventListener("click", () => openWorkModal(btn.dataset.work));
-    });
+    kanbanBoard.innerHTML = statuses.map(status => {
+      const colTickets = sorted.filter(t => t.status === status);
+      return `
+        <div class="kanban-column" data-status-col="${escapeHtml(status)}">
+          <div class="kanban-column-header">
+            <span>${escapeHtml(status)}</span>
+            <span class="badge">${colTickets.length}</span>
+          </div>
+          ${colTickets.length ? colTickets.map(t => {
+            const sla = getSlaState(t, data.slaPolicies);
+            return `
+              <div class="kanban-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.35rem; flex-wrap:wrap;">
+                  <strong>${escapeHtml(t.id)}</strong>
+                  <span class="badge ${sla.cls}" data-sla-ticket="${escapeHtml(t.id)}">${escapeHtml(sla.text)}</span>
+                </div>
+                <div style="font-size:0.9rem; font-weight:500;">${escapeHtml(t.title)}</div>
+                <div class="muted" style="font-size:0.8rem;">${escapeHtml(t.createdByName)} • ${escapeHtml(t.category)}</div>
+                <div style="display:flex; gap:0.35rem; flex-wrap:wrap; align-items:center;">
+                  <span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span>
+                  ${renderAssigneeCell(t)}
+                </div>
+                <div class="toolbar" style="flex-wrap:wrap; gap:0.35rem; margin-top:0.2rem;">
+                  ${!t.assignedToId ? `<button class="btn btn-primary btn-sm" data-claim="${escapeHtml(t.id)}">Claim</button>` : ""}
+                  <select class="row-status-select" data-row-status="${escapeHtml(t.id)}" aria-label="Status for ${escapeHtml(t.id)}" style="padding:0.25rem 0.4rem; font-size:0.8rem;">
+                    ${statuses.map(s => `<option value="${s}" ${t.status === s ? "selected" : ""}>${s}</option>`).join("")}
+                  </select>
+                  <button class="btn btn-secondary btn-sm" data-work="${escapeHtml(t.id)}">Manage</button>
+                </div>
+              </div>
+            `;
+          }).join("") : `<div class="kanban-empty">No tickets</div>`}
+        </div>
+      `;
+    }).join("");
+
+    bindRowActionHandlers(kanbanBoard, data);
   }
 
   function openWorkModal(ticketId) {
@@ -407,8 +462,26 @@
     renderKpis(data);
     renderTabCounts(data);
     renderFilterOptions(data);
-    renderTable(data);
+    if (currentView === "kanban") {
+      if (tableWrap) tableWrap.style.display = "none";
+      if (kanbanBoard) kanbanBoard.style.display = "grid";
+      renderKanban(data);
+    } else {
+      if (tableWrap) tableWrap.style.display = "";
+      if (kanbanBoard) kanbanBoard.style.display = "none";
+      renderTable(data);
+    }
   }
+
+  document.querySelectorAll("#viewToggle [data-view]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentView = btn.dataset.view;
+      document.querySelectorAll("#viewToggle [data-view]").forEach(b => {
+        b.className = b.dataset.view === currentView ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+      });
+      render();
+    });
+  });
 
   document.querySelectorAll("#queueTabs .tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
