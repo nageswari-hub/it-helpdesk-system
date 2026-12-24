@@ -47,6 +47,68 @@
     });
   }
 
+  function renderStatusDistribution(tickets) {
+    const el = document.getElementById("statusDistribution");
+    if (!el) return;
+
+    const total = tickets.length;
+    if (!total) {
+      el.innerHTML = `<div class="empty-state">No tickets available for the selected filters.</div>`;
+      return;
+    }
+
+    const statuses = [
+      { label: "Open", color: "#2563eb" },
+      { label: "In Progress", color: "#d97706" },
+      { label: "Waiting on User", color: "#7c3aed" },
+      { label: "Resolved", color: "#16a34a" }
+    ];
+
+    const counts = statuses.map(s => tickets.filter(t => t.status === s.label).length);
+    const rawPcts = counts.map(c => (c / total) * 100);
+    const floorPcts = rawPcts.map(p => Math.floor(p));
+    let remainder = 100 - floorPcts.reduce((a, b) => a + b, 0);
+    const order = rawPcts
+      .map((p, idx) => ({ idx, frac: p - floorPcts[idx] }))
+      .sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < remainder; i++) {
+      floorPcts[order[i % order.length].idx] += 1;
+    }
+
+    const segmentsHtml = statuses.map((s, idx) => {
+      const pct = floorPcts[idx];
+      const count = counts[idx];
+      if (!count) return "";
+      return `<div class="status-segment" style="width:${pct}%; background-color:${s.color};" title="${escapeHtml(s.label)}: ${count} (${pct}%)" aria-label="${escapeHtml(s.label)}: ${count} tickets, ${pct}%"></div>`;
+    }).join("");
+
+    const legendHtml = statuses.map((s, idx) => {
+      const pct = floorPcts[idx];
+      const count = counts[idx];
+      return `
+        <div class="status-legend-item">
+          <span class="status-legend-label">
+            <span class="status-swatch" style="background-color:${s.color};" aria-hidden="true"></span>
+            <span>${escapeHtml(s.label)}</span>
+          </span>
+          <span class="status-legend-value">${count} (${pct}%)</span>
+        </div>
+      `;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="status-dist-summary">
+        <span>Distribution across ${total} ${total === 1 ? "ticket" : "tickets"}</span>
+      </div>
+      <div class="status-stacked-bar" role="group" aria-label="Ticket status distribution across ${total} tickets">
+        ${segmentsHtml}
+      </div>
+      <div class="status-legend">
+        ${legendHtml}
+      </div>
+    `;
+  }
+
   function renderKpis(tickets, policies) {
     const total = tickets.length;
     const breached = tickets.filter(t => isSlaBreached(t, policies)).length;
@@ -198,6 +260,7 @@
     const tickets = getFilteredTickets(data);
 
     renderKpis(tickets, data.slaPolicies);
+    renderStatusDistribution(tickets);
 
     const catCounts = data.categories.map(c => [c, tickets.filter(t => t.category === c).length]);
     renderBarChart("categoryChart", catCounts, tickets.length, "#2563eb");
