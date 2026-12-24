@@ -221,10 +221,28 @@
     workModal.classList.add("open");
   }
 
+  function renderTabCounts(data) {
+    const tickets = Array.isArray(data && data.tickets) ? data.tickets : [];
+    const counts = {
+      ALL: tickets.filter(t => t.status !== "Resolved").length,
+      MINE: tickets.filter(t => t.assignedToId === activeAgentId && t.status !== "Resolved").length,
+      UNASSIGNED: tickets.filter(t => !t.assignedToId && t.status !== "Resolved").length,
+      RESOLVED: tickets.filter(t => t.status === "Resolved").length
+    };
+
+    Object.entries(counts).forEach(([tab, count]) => {
+      const badge = document.querySelector(`[data-tab-count="${tab}"]`);
+      if (badge) {
+        badge.textContent = String(count);
+      }
+    });
+  }
+
   function render() {
     const data = load();
     renderAgentSelect(data);
     renderKpis(data);
+    renderTabCounts(data);
     renderTable(data);
   }
 
