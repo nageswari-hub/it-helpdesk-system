@@ -1,0 +1,9 @@
+{
+  "name": "it-helpdesk-system",
+  "version": "1.0.0",
+  "description": "IT Helpdesk & Ticket Management System with 4 individual role-based dashboards",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

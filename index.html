@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT Helpdesk &amp; Ticket Management System — Portal</title>
+  <link rel="stylesheet" href="shared/styles.css" />
+  <style>
+    .portal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 1.25rem;
+      margin-top: 1.5rem;
+    }
+    .portal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.4rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .portal-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+    }
+    .member-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      margin-bottom: 0.6rem;
+    }
+    .feature-list {
+      margin: 0.75rem 0 0 1.1rem;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+    .feature-list li {
+      margin-bottom: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">IT</div>
+      <div class="topbar-title">
+        <h1>IT Helpdesk &amp; Ticket Management System</h1>
+        <p>4-Dashboard Workspace • Shared Live Store</p>
+      </div>
+    </div>
+    <div class="topbar-nav">
+      <button id="resetBtn" class="btn btn-secondary btn-sm">Reset Demo Data</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h2>Select a Role Dashboard</h2>
+        <p>Choose a role-specific dashboard below. All four dashboards share live ticket, SLA, category, and user data.</p>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="summaryStats"></div>
+
+    <div class="portal-grid">
+      <div class="portal-card">
+        <div>
+          <span class="member-tag">Role 1 • Employee Portal</span>
+          <h3>1. Employee Self-Service</h3>
+          <p class="muted">For employees raising and tracking their technical issues.</p>
+          <ul class="feature-list">
+            <li>Raise new tickets with category &amp; priority</li>
+            <li>Track live ticket status &amp; comments</li>
+            <li>Search self-help Knowledge Base FAQs</li>
+            <li>Reopen or rate resolved tickets</li>
+          </ul>
+        </div>
+        <a href="employee-dashboard/index.html" class="btn btn-primary">Open Employee Dashboard →</a>
+      </div>
+
+      <div class="portal-card">
+        <div>
+          <span class="member-tag">Role 2 • Support Operations</span>
+          <h3>2. Support Agent Queue</h3>
+          <p class="muted">For IT technicians triaging, claiming, and resolving tickets.</p>
+          <ul class="feature-list">
+            <li>Unassigned &amp; Assigned ticket queue tabs</li>
+            <li>Claim tickets &amp; update status/priority</li>
+            <li>Public replies vs. internal agent notes</li>
+            <li>One-click canned response templates</li>
+          </ul>
+        </div>
+        <a href="agent-dashboard/index.html" class="btn btn-primary">Open Agent Dashboard →</a>
+      </div>
+
+      <div class="portal-card">
+        <div>
+          <span class="member-tag">Role 3 • Analytics &amp; Leads</span>
+          <h3>3. IT Manager Overview</h3>
+          <p class="muted">For team leads monitoring SLAs, workload, and trends.</p>
+          <ul class="feature-list">
+            <li>SLA compliance &amp; breach alerts</li>
+            <li>Category &amp; priority breakdown charts</li>
+            <li>Agent workload &amp; ticket reassignment</li>
+            <li>Export filtered ticket report to CSV</li>
+          </ul>
+        </div>
+        <a href="manager-dashboard/index.html" class="btn btn-primary">Open Manager Dashboard →</a>
+      </div>
+
+      <div class="portal-card">
+        <div>
+          <span class="member-tag">Role 4 • Configuration</span>
+          <h3>4. System Admin Console</h3>
+          <p class="muted">For admins managing users, categories, SLAs, and audits.</p>
+          <ul class="feature-list">
+            <li>Manage users, roles &amp; active status</li>
+            <li>Add/remove ticket categories dynamically</li>
+            <li>Configure SLA target response/resolve hours</li>
+            <li>Inspect recent system audit trail</li>
+          </ul>
+        </div>
+        <a href="admin-dashboard/index.html" class="btn btn-primary">Open Admin Dashboard →</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="shared/store.js"></script>
+  <script>
+    function renderSummary() {
+      const data = HelpdeskStore.load();
+      const open = data.tickets.filter(t => t.status !== "Resolved" && t.status !== "Closed").length;
+      const unassigned = data.tickets.filter(t => !t.assignedToId && t.status !== "Resolved").length;
+      const critical = data.tickets.filter(t => t.priority === "Critical" && t.status !== "Resolved").length;
+      const resolved = data.tickets.filter(t => t.status === "Resolved").length;
+
+      document.getElementById("summaryStats").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Total Tickets</div><div class="kpi-value">${data.tickets.length}</div><div class="kpi-sub">Across all departments</div></div>
+        <div class="kpi-card"><div class="kpi-label">Active / Open</div><div class="kpi-value">${open}</div><div class="kpi-sub">${unassigned} unassigned</div></div>
+        <div class="kpi-card"><div class="kpi-label">Critical Issues</div><div class="kpi-value">${critical}</div><div class="kpi-sub">Immediate attention</div></div>
+        <div class="kpi-card"><div class="kpi-label">Resolved</div><div class="kpi-value">${resolved}</div><div class="kpi-sub">${data.users.length} active system users</div></div>
+      `;
+    }
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      HelpdeskStore.reset();
+      renderSummary();
+    });
+
+    window.addEventListener("storage", renderSummary);
+    renderSummary();
+  </script>
+</body>
+</html>

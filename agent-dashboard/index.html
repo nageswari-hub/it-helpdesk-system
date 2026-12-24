@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support Agent Dashboard — IT Helpdesk</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">SA</div>
+      <div class="topbar-title">
+        <h1>Support Agent Operations</h1>
+        <p>Triage, Assign &amp; Resolve Tickets</p>
+      </div>
+    </div>
+    <nav class="topbar-nav">
+      <a class="nav-pill" href="../index.html">Portal Home</a>
+      <a class="nav-pill" href="../employee-dashboard/index.html">Employee</a>
+      <a class="nav-pill active" href="index.html">Support Agent</a>
+      <a class="nav-pill" href="../manager-dashboard/index.html">IT Manager</a>
+      <a class="nav-pill" href="../admin-dashboard/index.html">System Admin</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h2>Technician Ticket Queue</h2>
+        <p>Pick up unassigned issues, update statuses, post internal notes, and resolve requests.</p>
+      </div>
+      <div class="toolbar">
+        <label class="muted" for="agentSelect">Active Agent:</label>
+        <select id="agentSelect"></select>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="agentKpis"></div>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="tabs" id="queueTabs">
+          <button class="tab-btn active" data-tab="ALL">All Active</button>
+          <button class="tab-btn" data-tab="MINE">Assigned to Me</button>
+          <button class="tab-btn" data-tab="UNASSIGNED">Unassigned</button>
+          <button class="tab-btn" data-tab="RESOLVED">Resolved</button>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="agentSearch" placeholder="Search ticket, employee..." />
+          <select id="priorityFilter">
+            <option value="ALL">All Priorities</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Requester</th>
+              <th>Category</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Assignee</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="agentTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Agent Work Ticket Modal -->
+  <div class="modal-backdrop" id="workModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="workModalTitle">Work Ticket</h3>
+        <button class="btn btn-secondary btn-sm" id="closeWorkModal">Close</button>
+      </div>
+      <div class="modal-body" id="workModalBody"></div>
+    </div>
+  </div>
+
+  <script src="../shared/store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Dashboard — IT Helpdesk</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">EP</div>
+      <div class="topbar-title">
+        <h1>Employee Self-Service Portal</h1>
+        <p>Raise &amp; Track Technical Support Tickets</p>
+      </div>
+    </div>
+    <nav class="topbar-nav">
+      <a class="nav-pill" href="../index.html">Portal Home</a>
+      <a class="nav-pill active" href="index.html">Employee</a>
+      <a class="nav-pill" href="../agent-dashboard/index.html">Support Agent</a>
+      <a class="nav-pill" href="../manager-dashboard/index.html">IT Manager</a>
+      <a class="nav-pill" href="../admin-dashboard/index.html">System Admin</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h2>My Technical Support Tickets</h2>
+        <p>Submit IT issues, check resolution progress, and browse quick self-help articles.</p>
+      </div>
+      <div class="toolbar">
+        <select id="employeeSelect" aria-label="Switch Employee"></select>
+        <button id="newTicketBtn" class="btn btn-primary">+ Raise New Ticket</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="employeeKpis"></div>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-header">
+          <h3>My Tickets</h3>
+          <div class="toolbar">
+            <input type="text" id="searchInput" placeholder="Search title or ID..." />
+            <select id="statusFilter">
+              <option value="ALL">All Statuses</option>
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Waiting on User">Waiting on User</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Category</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Assigned To</th>
+                <th>Updated</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ticketsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="card-header">
+          <h3>Self-Help Knowledge Base</h3>
+        </div>
+        <div class="card-body">
+          <div class="form-group">
+            <input type="text" id="kbSearch" placeholder="Search quick fixes (VPN, Outlook...)" />
+          </div>
+          <div id="kbList"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Create Ticket Modal -->
+  <div class="modal-backdrop" id="createModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Raise New IT Ticket</h3>
+        <button class="btn btn-secondary btn-sm" id="closeCreateModal">Close</button>
+      </div>
+      <div class="modal-body">
+        <form id="createTicketForm">
+          <div class="form-group">
+            <label for="ticketTitle">Issue Title</label>
+            <input type="text" id="ticketTitle" required placeholder="e.g., Cannot connect to office Wi-Fi" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="ticketCategory">Category</label>
+              <select id="ticketCategory" required></select>
+            </div>
+            <div class="form-group">
+              <label for="ticketPriority">Priority</label>
+              <select id="ticketPriority" required>
+                <option value="Low">Low (48h SLA)</option>
+                <option value="Medium" selected>Medium (24h SLA)</option>
+                <option value="High">High (8h SLA)</option>
+                <option value="Critical">Critical (4h SLA)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="ticketDescription">Description &amp; Steps to Reproduce</label>
+            <textarea id="ticketDescription" rows="4" required placeholder="Describe what happened, device model, or error message..."></textarea>
+          </div>
+          <div class="toolbar" style="justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary">Submit Ticket</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ticket Detail Modal -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="detailTitle">Ticket Details</h3>
+        <button class="btn btn-secondary btn-sm" id="closeDetailModal">Close</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <script src="../shared/store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

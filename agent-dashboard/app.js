@@ -1,0 +1,250 @@
+(function () {
+  const {
+    load,
+    updateTicket,
+    addComment,
+    statusBadgeClass,
+    priorityBadgeClass,
+    formatTimeAgo,
+    isSlaBreached,
+    escapeHtml
+  } = window.HelpdeskStore;
+
+  const CANNED_RESPONSES = [
+    "We have reviewed your issue and are investigating it now.",
+    "Could you please restart your system and confirm if the issue persists?",
+    "This has been resolved. Please verify and rate your support experience."
+  ];
+
+  let activeAgentId = "u3";
+  let currentTab = "ALL";
+
+  const agentSelect = document.getElementById("agentSelect");
+  const agentSearch = document.getElementById("agentSearch");
+  const priorityFilter = document.getElementById("priorityFilter");
+  const workModal = document.getElementById("workModal");
+
+  function renderAgentSelect(data) {
+    const agents = data.users.filter(u => u.role === "Support Agent" && u.active);
+    if (!agents.find(a => a.id === activeAgentId) && agents.length) {
+      activeAgentId = agents[0].id;
+    }
+    agentSelect.innerHTML = agents
+      .map(a => `<option value="${a.id}" ${a.id === activeAgentId ? "selected" : ""}>${escapeHtml(a.name)} (${escapeHtml(a.department)})</option>`)
+      .join("");
+  }
+
+  function renderKpis(data) {
+    const mine = data.tickets.filter(t => t.assignedToId === activeAgentId && t.status !== "Resolved").length;
+    const unassigned = data.tickets.filter(t => !t.assignedToId && t.status !== "Resolved").length;
+    const urgent = data.tickets.filter(t => (t.priority === "Critical" || t.priority === "High") && t.status !== "Resolved").length;
+    const resolved = data.tickets.filter(t => t.status === "Resolved").length;
+
+    document.getElementById("agentKpis").innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">Assigned to Me</div><div class="kpi-value">${mine}</div><div class="kpi-sub">Active in your queue</div></div>
+      <div class="kpi-card"><div class="kpi-label">Unassigned Queue</div><div class="kpi-value">${unassigned}</div><div class="kpi-sub">Needs pickup</div></div>
+      <div class="kpi-card"><div class="kpi-label">High / Critical</div><div class="kpi-value">${urgent}</div><div class="kpi-sub">Priority SLA tickets</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Resolved</div><div class="kpi-value">${resolved}</div><div class="kpi-sub">Team completions</div></div>
+    `;
+  }
+
+  function renderTable(data) {
+    const q = agentSearch.value.trim().toLowerCase();
+    const prio = priorityFilter.value;
+
+    const filtered = data.tickets.filter(t => {
+      if (currentTab === "ALL" && t.status === "Resolved") return false;
+      if (currentTab === "MINE" && (t.assignedToId !== activeAgentId || t.status === "Resolved")) return false;
+      if (currentTab === "UNASSIGNED" && (t.assignedToId !== null || t.status === "Resolved")) return false;
+      if (currentTab === "RESOLVED" && t.status !== "Resolved") return false;
+      if (prio !== "ALL" && t.priority !== prio) return false;
+      if (q && !t.title.toLowerCase().includes(q) && !t.id.toLowerCase().includes(q) && !t.createdByName.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const tbody = document.getElementById("agentTableBody");
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No tickets in this queue view.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(t => {
+      const breached = isSlaBreached(t, data.slaPolicies);
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(t.id)}</strong>
+            ${breached ? `<span class="badge prio-critical" style="margin-left:4px;">SLA Breach</span>` : ""}
+            <br /><span class="muted">${escapeHtml(t.title)}</span>
+          </td>
+          <td>${escapeHtml(t.createdByName)}</td>
+          <td>${escapeHtml(t.category)}</td>
+          <td><span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span></td>
+          <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
+          <td>${escapeHtml(t.assignedToName)}</td>
+          <td>
+            <div class="toolbar">
+              ${!t.assignedToId ? `<button class="btn btn-primary btn-sm" data-claim="${t.id}">Claim</button>` : ""}
+              <button class="btn btn-secondary btn-sm" data-work="${t.id}">Manage</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    tbody.querySelectorAll("[data-claim]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const currentAgent = data.users.find(u => u.id === activeAgentId);
+        updateTicket(btn.dataset.claim, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
+        render();
+      });
+    });
+
+    tbody.querySelectorAll("[data-work]").forEach(btn => {
+      btn.addEventListener("click", () => openWorkModal(btn.dataset.work));
+    });
+  }
+
+  function openWorkModal(ticketId) {
+    const data = load();
+    const ticket = data.tickets.find(t => t.id === ticketId);
+    const currentAgent = data.users.find(u => u.id === activeAgentId);
+    const agents = data.users.filter(u => u.role === "Support Agent" && u.active);
+    if (!ticket) return;
+
+    document.getElementById("workModalTitle").textContent = `${ticket.id} — ${ticket.title}`;
+    document.getElementById("workModalBody").innerHTML = `
+      <p class="muted" style="margin-bottom:0.6rem;">Reported by <strong>${escapeHtml(ticket.createdByName)}</strong> • ${formatTimeAgo(ticket.createdAt)}</p>
+      <p style="margin-bottom:1rem;">${escapeHtml(ticket.description)}</p>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="editStatus">Status</label>
+          <select id="editStatus">
+            ${["Open", "In Progress", "Waiting on User", "Resolved"].map(s => `<option value="${s}" ${ticket.status === s ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="editPriority">Priority</label>
+          <select id="editPriority">
+            ${["Critical", "High", "Medium", "Low"].map(p => `<option value="${p}" ${ticket.priority === p ? "selected" : ""}>${p}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="editAssignee">Assign To</label>
+        <select id="editAssignee">
+          <option value="">Unassigned</option>
+          ${agents.map(a => `<option value="${a.id}" ${ticket.assignedToId === a.id ? "selected" : ""}>${escapeHtml(a.name)}</option>`).join("")}
+        </select>
+      </div>
+
+      <div class="toolbar" style="margin-bottom:1.1rem;">
+        <button id="saveTicketChanges" class="btn btn-primary btn-sm">Save Ticket Updates</button>
+        <button id="quickResolve" class="btn btn-success btn-sm">Mark Resolved</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
+
+      <h4 style="font-size:0.9rem; margin-bottom:0.5rem;">Activity &amp; Notes (${ticket.comments.length})</h4>
+      <div style="margin-bottom:0.85rem;">
+        ${ticket.comments.length ? ticket.comments.map(c => `
+          <div class="comment-item ${c.internal ? "internal" : ""}">
+            <div class="comment-meta">
+              <strong>${escapeHtml(c.author)} ${c.internal ? "(Internal Note)" : `(${escapeHtml(c.role)})`}</strong>
+              <span>${formatTimeAgo(c.createdAt)}</span>
+            </div>
+            <div>${escapeHtml(c.text)}</div>
+          </div>
+        `).join("") : `<p class="muted">No comments or notes yet.</p>`}
+      </div>
+
+      <form id="agentCommentForm">
+        <div class="form-group">
+          <label for="cannedSelect">Quick Canned Response</label>
+          <select id="cannedSelect">
+            <option value="">-- Insert a template --</option>
+            ${CANNED_RESPONSES.map((r, i) => `<option value="${i}">${escapeHtml(r)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="agentNoteText">Reply or Internal Note</label>
+          <textarea id="agentNoteText" rows="3" required placeholder="Type response to employee or internal troubleshooting note..."></textarea>
+        </div>
+        <div class="toolbar" style="justify-content:space-between;">
+          <label style="font-size:0.84rem; display:flex; align-items:center; gap:0.4rem;">
+            <input type="checkbox" id="isInternalNote" /> Internal note (hidden from employee)
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm">Post Update</button>
+        </div>
+      </form>
+    `;
+
+    document.getElementById("saveTicketChanges").addEventListener("click", () => {
+      updateTicket(ticket.id, {
+        status: document.getElementById("editStatus").value,
+        priority: document.getElementById("editPriority").value,
+        assignedToId: document.getElementById("editAssignee").value || null
+      }, currentAgent.name);
+      openWorkModal(ticket.id);
+      render();
+    });
+
+    document.getElementById("quickResolve").addEventListener("click", () => {
+      updateTicket(ticket.id, {
+        status: "Resolved",
+        assignedToId: ticket.assignedToId || activeAgentId
+      }, currentAgent.name);
+      openWorkModal(ticket.id);
+      render();
+    });
+
+    document.getElementById("cannedSelect").addEventListener("change", e => {
+      if (e.target.value !== "") {
+        document.getElementById("agentNoteText").value = CANNED_RESPONSES[Number(e.target.value)];
+      }
+    });
+
+    document.getElementById("agentCommentForm").addEventListener("submit", e => {
+      e.preventDefault();
+      addComment(ticket.id, {
+        author: currentAgent.name,
+        role: currentAgent.role,
+        text: document.getElementById("agentNoteText").value,
+        internal: document.getElementById("isInternalNote").checked
+      });
+      openWorkModal(ticket.id);
+      render();
+    });
+
+    workModal.classList.add("open");
+  }
+
+  function render() {
+    const data = load();
+    renderAgentSelect(data);
+    renderKpis(data);
+    renderTable(data);
+  }
+
+  document.querySelectorAll("#queueTabs .tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#queueTabs .tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentTab = btn.dataset.tab;
+      render();
+    });
+  });
+
+  agentSelect.addEventListener("change", () => {
+    activeAgentId = agentSelect.value;
+    render();
+  });
+  agentSearch.addEventListener("input", render);
+  priorityFilter.addEventListener("change", render);
+  document.getElementById("closeWorkModal").addEventListener("click", () => workModal.classList.remove("open"));
+  window.addEventListener("storage", render);
+
+  render();
+})();

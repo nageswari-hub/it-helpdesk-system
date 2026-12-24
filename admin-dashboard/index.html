@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Admin Dashboard — IT Helpdesk</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">AD</div>
+      <div class="topbar-title">
+        <h1>System Admin Console</h1>
+        <p>Users, Categories, SLA Rules &amp; Audit Logs</p>
+      </div>
+    </div>
+    <nav class="topbar-nav">
+      <a class="nav-pill" href="../index.html">Portal Home</a>
+      <a class="nav-pill" href="../employee-dashboard/index.html">Employee</a>
+      <a class="nav-pill" href="../agent-dashboard/index.html">Support Agent</a>
+      <a class="nav-pill" href="../manager-dashboard/index.html">IT Manager</a>
+      <a class="nav-pill active" href="index.html">System Admin</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h2>System Configuration &amp; Governance</h2>
+        <p>Manage user roles, ticket categories, SLA targets, and review audit activity.</p>
+      </div>
+      <div class="toolbar">
+        <button id="resetDemoBtn" class="btn btn-danger btn-sm">Reset All Demo Data</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="adminKpis"></div>
+
+    <div class="grid-equal-2">
+      <!-- Ticket Categories -->
+      <section class="card">
+        <div class="card-header">
+          <h3>Ticket Categories</h3>
+        </div>
+        <div class="card-body">
+          <form id="categoryForm" class="toolbar" style="margin-bottom:1rem;">
+            <input type="text" id="newCategoryInput" required placeholder="Add category (e.g., Printers)" style="flex:1;" />
+            <button type="submit" class="btn btn-primary btn-sm">Add Category</button>
+          </form>
+          <div id="categoryList"></div>
+        </div>
+      </section>
+
+      <!-- SLA Policies -->
+      <section class="card">
+        <div class="card-header">
+          <h3>SLA Target Hours</h3>
+        </div>
+        <div class="card-body">
+          <form id="slaForm">
+            <div id="slaRows"></div>
+            <button type="submit" class="btn btn-primary btn-sm">Save SLA Policies</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- User Management -->
+    <section class="card">
+      <div class="card-header">
+        <h3>User &amp; Role Directory</h3>
+        <form id="userForm" class="toolbar">
+          <input type="text" id="userName" required placeholder="Full name" />
+          <input type="email" id="userEmail" required placeholder="Email" />
+          <select id="userRole">
+            <option value="Employee">Employee</option>
+            <option value="Support Agent">Support Agent</option>
+            <option value="IT Manager">IT Manager</option>
+            <option value="System Admin">System Admin</option>
+          </select>
+          <input type="text" id="userDept" required placeholder="Department" />
+          <button type="submit" class="btn btn-primary btn-sm">+ Add User</button>
+        </form>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Department</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Audit Log -->
+    <section class="card">
+      <div class="card-header">
+        <h3>Recent Audit Trail</h3>
+      </div>
+      <div class="card-body" id="auditList"></div>
+    </section>
+  </main>
+
+  <script src="../shared/store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

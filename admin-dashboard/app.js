@@ -1,0 +1,182 @@
+(function () {
+  const { load, save, reset, addAudit, formatTimeAgo, escapeHtml } = window.HelpdeskStore;
+
+  function renderKpis(data) {
+    const activeUsers = data.users.filter(u => u.active).length;
+    const agents = data.users.filter(u => u.role === "Support Agent" && u.active).length;
+
+    document.getElementById("adminKpis").innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">Total Users</div><div class="kpi-value">${data.users.length}</div><div class="kpi-sub">${activeUsers} active accounts</div></div>
+      <div class="kpi-card"><div class="kpi-label">Support Agents</div><div class="kpi-value">${agents}</div><div class="kpi-sub">Available technicians</div></div>
+      <div class="kpi-card"><div class="kpi-label">Ticket Categories</div><div class="kpi-value">${data.categories.length}</div><div class="kpi-sub">Synced with Employee Portal</div></div>
+      <div class="kpi-card"><div class="kpi-label">Audit Events</div><div class="kpi-value">${data.auditLogs.length}</div><div class="kpi-sub">Tracked system changes</div></div>
+    `;
+  }
+
+  function renderCategories(data) {
+    const container = document.getElementById("categoryList");
+    container.innerHTML = data.categories.map((cat, idx) => `
+      <div class="comment-item" style="display:flex; justify-content:space-between; align-items:center;">
+        <span>${escapeHtml(cat)}</span>
+        <button class="btn btn-danger btn-sm" data-del-cat="${idx}" ${data.categories.length <= 1 ? "disabled" : ""}>Remove</button>
+      </div>
+    `).join("");
+
+    container.querySelectorAll("[data-del-cat]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const fresh = load();
+        const removed = fresh.categories.splice(Number(btn.dataset.delCat), 1);
+        addAudit(fresh, "System Admin", `Removed ticket category "${removed[0]}"`);
+        save(fresh);
+        render();
+      });
+    });
+  }
+
+  function renderSla(data) {
+    const priorities = ["Critical", "High", "Medium", "Low"];
+    document.getElementById("slaRows").innerHTML = priorities.map(p => {
+      const rule = data.slaPolicies[p] || { responseHours: 1, resolutionHours: 4 };
+      return `
+        <div class="form-row" style="margin-bottom:0.65rem; align-items:end;">
+          <div class="form-group" style="margin:0;">
+            <label>${p} — First Response (hrs)</label>
+            <input type="number" min="1" id="resp_${p}" value="${rule.responseHours}" required />
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>${p} — Resolution (hrs)</label>
+            <input type="number" min="1" id="res_${p}" value="${rule.resolutionHours}" required />
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderUsers(data) {
+    const tbody = document.getElementById("usersTableBody");
+    tbody.innerHTML = data.users.map(u => `
+      <tr>
+        <td><strong>${escapeHtml(u.name)}</strong></td>
+        <td class="muted">${escapeHtml(u.email)}</td>
+        <td>
+          <select data-role-user="${u.id}">
+            ${["Employee", "Support Agent", "IT Manager", "System Admin"].map(r => `<option value="${r}" ${u.role === r ? "selected" : ""}>${r}</option>`).join("")}
+          </select>
+        </td>
+        <td>${escapeHtml(u.department)}</td>
+        <td>${u.active ? `<span class="badge badge-resolved">Active</span>` : `<span class="badge badge-closed">Disabled</span>`}</td>
+        <td>
+          <button class="btn btn-secondary btn-sm" data-toggle-user="${u.id}">
+            ${u.active ? "Disable" : "Enable"}
+          </button>
+        </td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll("[data-role-user]").forEach(sel => {
+      sel.addEventListener("change", () => {
+        const fresh = load();
+        const user = fresh.users.find(u => u.id === sel.dataset.roleUser);
+        if (user) {
+          user.role = sel.value;
+          addAudit(fresh, "System Admin", `Changed ${user.name}'s role to ${sel.value}`);
+          save(fresh);
+          render();
+        }
+      });
+    });
+
+    tbody.querySelectorAll("[data-toggle-user]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const fresh = load();
+        const user = fresh.users.find(u => u.id === btn.dataset.toggleUser);
+        if (user) {
+          user.active = !user.active;
+          addAudit(fresh, "System Admin", `${user.active ? "Enabled" : "Disabled"} user ${user.name}`);
+          save(fresh);
+          render();
+        }
+      });
+    });
+  }
+
+  function renderAudit(data) {
+    const container = document.getElementById("auditList");
+    container.innerHTML = data.auditLogs.slice(0, 15).map(a => `
+      <div class="comment-item">
+        <div class="comment-meta">
+          <strong>${escapeHtml(a.actor)}</strong>
+          <span>${formatTimeAgo(a.timestamp)}</span>
+        </div>
+        <div style="font-size:0.86rem;">${escapeHtml(a.action)}</div>
+      </div>
+    `).join("");
+  }
+
+  function render() {
+    const data = load();
+    renderKpis(data);
+    renderCategories(data);
+    renderSla(data);
+    renderUsers(data);
+    renderAudit(data);
+  }
+
+  document.getElementById("categoryForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const input = document.getElementById("newCategoryInput");
+    const val = input.value.trim();
+    if (!val) return;
+    const data = load();
+    if (!data.categories.includes(val)) {
+      data.categories.push(val);
+      addAudit(data, "System Admin", `Added ticket category "${val}"`);
+      save(data);
+    }
+    input.value = "";
+    render();
+  });
+
+  document.getElementById("slaForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const data = load();
+    ["Critical", "High", "Medium", "Low"].forEach(p => {
+      data.slaPolicies[p] = {
+        responseHours: Math.max(1, Number(document.getElementById(`resp_${p}`).value)),
+        resolutionHours: Math.max(1, Number(document.getElementById(`res_${p}`).value))
+      };
+    });
+    addAudit(data, "System Admin", "Updated SLA target response and resolution hours");
+    save(data);
+    render();
+  });
+
+  document.getElementById("userForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const data = load();
+    const name = document.getElementById("userName").value.trim();
+    const email = document.getElementById("userEmail").value.trim();
+    const role = document.getElementById("userRole").value;
+    const department = document.getElementById("userDept").value.trim();
+    data.users.push({
+      id: "u" + Date.now(),
+      name,
+      email,
+      role,
+      department,
+      active: true
+    });
+    addAudit(data, "System Admin", `Created ${role} account for ${name}`);
+    save(data);
+    e.target.reset();
+    render();
+  });
+
+  document.getElementById("resetDemoBtn").addEventListener("click", () => {
+    reset();
+    render();
+  });
+
+  window.addEventListener("storage", render);
+  render();
+})();

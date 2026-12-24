@@ -1,0 +1,233 @@
+(function () {
+  const {
+    load,
+    createTicket,
+    updateTicket,
+    addComment,
+    statusBadgeClass,
+    priorityBadgeClass,
+    formatTimeAgo,
+    escapeHtml
+  } = window.HelpdeskStore;
+
+  let currentUserId = "u1";
+  let selectedTicketId = null;
+
+  const employeeSelect = document.getElementById("employeeSelect");
+  const searchInput = document.getElementById("searchInput");
+  const statusFilter = document.getElementById("statusFilter");
+  const kbSearch = document.getElementById("kbSearch");
+
+  const createModal = document.getElementById("createModal");
+  const detailModal = document.getElementById("detailModal");
+
+  function renderUserDropdown(data) {
+    const employees = data.users.filter(u => u.role === "Employee" && u.active);
+    if (!employees.find(u => u.id === currentUserId) && employees.length) {
+      currentUserId = employees[0].id;
+    }
+    employeeSelect.innerHTML = employees
+      .map(u => `<option value="${u.id}" ${u.id === currentUserId ? "selected" : ""}>${escapeHtml(u.name)} (${escapeHtml(u.department)})</option>`)
+      .join("");
+  }
+
+  function renderCategories(data) {
+    document.getElementById("ticketCategory").innerHTML = data.categories
+      .map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+      .join("");
+  }
+
+  function renderKpis(myTickets) {
+    const open = myTickets.filter(t => t.status === "Open" || t.status === "In Progress").length;
+    const waiting = myTickets.filter(t => t.status === "Waiting on User").length;
+    const resolved = myTickets.filter(t => t.status === "Resolved").length;
+
+    document.getElementById("employeeKpis").innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">My Total Tickets</div><div class="kpi-value">${myTickets.length}</div><div class="kpi-sub">Submitted by you</div></div>
+      <div class="kpi-card"><div class="kpi-label">Open / Active</div><div class="kpi-value">${open}</div><div class="kpi-sub">Being worked on by IT</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pending My Reply</div><div class="kpi-value">${waiting}</div><div class="kpi-sub">Agent needs info</div></div>
+      <div class="kpi-card"><div class="kpi-label">Resolved</div><div class="kpi-value">${resolved}</div><div class="kpi-sub">Completed requests</div></div>
+    `;
+  }
+
+  function renderTable(myTickets) {
+    const query = searchInput.value.trim().toLowerCase();
+    const status = statusFilter.value;
+
+    const filtered = myTickets.filter(t => {
+      const matchesStatus = status === "ALL" || t.status === status;
+      const matchesQuery = !query || t.title.toLowerCase().includes(query) || t.id.toLowerCase().includes(query);
+      return matchesStatus && matchesQuery;
+    });
+
+    const tbody = document.getElementById("ticketsTableBody");
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No tickets match your filters. Click "+ Raise New Ticket" to submit one.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(t => `
+      <tr>
+        <td>
+          <strong>${escapeHtml(t.id)}</strong><br />
+          <span class="muted">${escapeHtml(t.title)}</span>
+        </td>
+        <td>${escapeHtml(t.category)}</td>
+        <td><span class="badge ${priorityBadgeClass(t.priority)}">${escapeHtml(t.priority)}</span></td>
+        <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
+        <td>${escapeHtml(t.assignedToName)}</td>
+        <td class="muted">${formatTimeAgo(t.updatedAt)}</td>
+        <td><button class="btn btn-secondary btn-sm" data-open-id="${t.id}">View</button></td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll("[data-open-id]").forEach(btn => {
+      btn.addEventListener("click", () => openTicketDetail(btn.dataset.openId));
+    });
+  }
+
+  function renderKb(data) {
+    const q = kbSearch.value.trim().toLowerCase();
+    const items = data.kbArticles.filter(a =>
+      !q || a.title.toLowerCase().includes(q) || a.solution.toLowerCase().includes(q) || a.category.toLowerCase().includes(q)
+    );
+    const container = document.getElementById("kbList");
+    if (!items.length) {
+      container.innerHTML = `<div class="empty-state">No matching articles found.</div>`;
+      return;
+    }
+    container.innerHTML = items.map(a => `
+      <div class="comment-item">
+        <div class="comment-meta">
+          <strong>${escapeHtml(a.title)}</strong>
+          <span>${escapeHtml(a.category)}</span>
+        </div>
+        <p style="font-size:0.84rem;">${escapeHtml(a.solution)}</p>
+      </div>
+    `).join("");
+  }
+
+  function openTicketDetail(ticketId) {
+    selectedTicketId = ticketId;
+    const data = load();
+    const ticket = data.tickets.find(t => t.id === ticketId);
+    if (!ticket) return;
+
+    const publicComments = ticket.comments.filter(c => !c.internal);
+    document.getElementById("detailTitle").textContent = `${ticket.id} — ${ticket.title}`;
+
+    const ratingHtml = ticket.status === "Resolved" ? `
+      <div class="comment-item" style="margin-top:0.8rem; background:#f0fdf4; border-color:#bbf7d0;">
+        <strong>Rate Support Experience:</strong>
+        <div class="toolbar" style="margin-top:0.4rem;">
+          ${[1, 2, 3, 4, 5].map(n => `
+            <button class="btn btn-sm ${ticket.rating === n ? "btn-primary" : "btn-secondary"}" data-rate="${n}">${n} ★</button>
+          `).join("")}
+          <button class="btn btn-sm btn-danger" id="reopenBtn" style="margin-left:auto;">Reopen Ticket</button>
+        </div>
+      </div>
+    ` : "";
+
+    document.getElementById("detailBody").innerHTML = `
+      <div class="toolbar" style="margin-bottom:0.85rem;">
+        <span class="badge ${priorityBadgeClass(ticket.priority)}">${escapeHtml(ticket.priority)}</span>
+        <span class="badge ${statusBadgeClass(ticket.status)}">${escapeHtml(ticket.status)}</span>
+        <span class="muted">Category: ${escapeHtml(ticket.category)}</span>
+        <span class="muted">Assigned: ${escapeHtml(ticket.assignedToName)}</span>
+      </div>
+      <p style="margin-bottom:1rem; font-size:0.92rem;">${escapeHtml(ticket.description)}</p>
+      ${ratingHtml}
+      <h4 style="margin:1rem 0 0.5rem; font-size:0.9rem;">Conversation (${publicComments.length})</h4>
+      <div>
+        ${publicComments.length ? publicComments.map(c => `
+          <div class="comment-item">
+            <div class="comment-meta">
+              <strong>${escapeHtml(c.author)} (${escapeHtml(c.role)})</strong>
+              <span>${formatTimeAgo(c.createdAt)}</span>
+            </div>
+            <div>${escapeHtml(c.text)}</div>
+          </div>
+        `).join("") : `<p class="muted">No replies yet. A support agent will respond shortly.</p>`}
+      </div>
+      <form id="replyForm" style="margin-top:1rem;">
+        <div class="form-group">
+          <label for="replyText">Add a Reply</label>
+          <textarea id="replyText" rows="3" required placeholder="Share more details or reply to the agent..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Send Reply</button>
+      </form>
+    `;
+
+    document.getElementById("replyForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const user = data.users.find(u => u.id === currentUserId);
+      const text = document.getElementById("replyText").value;
+      addComment(ticket.id, { author: user.name, role: user.role, text, internal: false });
+      if (ticket.status === "Waiting on User") {
+        updateTicket(ticket.id, { status: "In Progress" }, user.name);
+      }
+      openTicketDetail(ticket.id);
+      render();
+    });
+
+    document.querySelectorAll("[data-rate]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const user = data.users.find(u => u.id === currentUserId);
+        updateTicket(ticket.id, { rating: Number(btn.dataset.rate) }, user.name);
+        openTicketDetail(ticket.id);
+        render();
+      });
+    });
+
+    const reopenBtn = document.getElementById("reopenBtn");
+    if (reopenBtn) {
+      reopenBtn.addEventListener("click", () => {
+        const user = data.users.find(u => u.id === currentUserId);
+        updateTicket(ticket.id, { status: "Open" }, user.name);
+        openTicketDetail(ticket.id);
+        render();
+      });
+    }
+
+    detailModal.classList.add("open");
+  }
+
+  function render() {
+    const data = load();
+    renderUserDropdown(data);
+    renderCategories(data);
+    const myTickets = data.tickets.filter(t => t.createdById === currentUserId);
+    renderKpis(myTickets);
+    renderTable(myTickets);
+    renderKb(data);
+  }
+
+  employeeSelect.addEventListener("change", () => {
+    currentUserId = employeeSelect.value;
+    render();
+  });
+  searchInput.addEventListener("input", render);
+  statusFilter.addEventListener("change", render);
+  kbSearch.addEventListener("input", () => renderKb(load()));
+
+  document.getElementById("newTicketBtn").addEventListener("click", () => createModal.classList.add("open"));
+  document.getElementById("closeCreateModal").addEventListener("click", () => createModal.classList.remove("open"));
+  document.getElementById("closeDetailModal").addEventListener("click", () => detailModal.classList.remove("open"));
+
+  document.getElementById("createTicketForm").addEventListener("submit", e => {
+    e.preventDefault();
+    createTicket({
+      title: document.getElementById("ticketTitle").value,
+      category: document.getElementById("ticketCategory").value,
+      priority: document.getElementById("ticketPriority").value,
+      description: document.getElementById("ticketDescription").value,
+      createdById: currentUserId
+    });
+    e.target.reset();
+    createModal.classList.remove("open");
+    render();
+  });
+
+  window.addEventListener("storage", render);
+  render();
+})();
