@@ -1169,7 +1169,28 @@
     workModal.classList.remove("open");
   });
 
+  const shortcutsModal = document.getElementById("shortcutsModal");
+  const shortcutsHelpBtn = document.getElementById("shortcutsHelpBtn");
+  const closeShortcutsModal = document.getElementById("closeShortcutsModal");
+
+  if (shortcutsHelpBtn && shortcutsModal) {
+    shortcutsHelpBtn.addEventListener("click", () => {
+      shortcutsModal.classList.add("open");
+    });
+  }
+
+  if (closeShortcutsModal && shortcutsModal) {
+    closeShortcutsModal.addEventListener("click", () => {
+      shortcutsModal.classList.remove("open");
+    });
+  }
+
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && shortcutsModal && shortcutsModal.classList.contains("open")) {
+      e.preventDefault();
+      shortcutsModal.classList.remove("open");
+      return;
+    }
     if (e.key !== "Escape" || !workModal || !workModal.classList.contains("open")) return;
     const tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) {

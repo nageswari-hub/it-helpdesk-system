@@ -34,6 +34,7 @@
       <div class="toolbar">
         <label class="muted" for="agentSelect">Active Agent:</label>
         <select id="agentSelect"></select>
+        <button type="button" class="btn btn-secondary btn-sm" id="shortcutsHelpBtn" aria-label="Keyboard shortcuts help">Shortcuts</button>
       </div>
     </div>
 
@@ -142,6 +143,24 @@
       <div class="modal-body" id="workModalBody"></div>
       <div style="padding:0 1.25rem 0.75rem; display:flex; justify-content:flex-end;">
         <button type="button" id="detailScrollTopBtn" class="btn btn-secondary btn-sm" aria-label="Back to top of ticket details" style="display:none;">↑ Back to top</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Help Modal -->
+  <div class="modal-backdrop" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 id="shortcutsModalTitle">Keyboard Shortcuts</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeShortcutsModal">Close</button>
+      </div>
+      <div class="modal-body">
+        <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:0.6rem;">
+          <li><kbd>/</kbd> — Focus queue search input</li>
+          <li><kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd> — Move focus between queue rows</li>
+          <li><kbd>Enter</kbd> — Open ticket details for focused queue row</li>
+          <li><kbd>Escape</kbd> — Clear focused search, or close open modal</li>
+        </ul>
       </div>
     </div>
   </div>
