@@ -43,10 +43,19 @@
     if (focusTarget) setTimeout(() => focusTarget.focus(), 0);
   }
 
+  function syncTicketQueryParam(ticketId) {
+    if (!window.history || typeof window.history.replaceState !== "function") return;
+    const url = new URL(window.location.href);
+    if (ticketId) url.searchParams.set("ticket", ticketId);
+    else url.searchParams.delete("ticket");
+    window.history.replaceState(null, "", url.toString());
+  }
+
   function closeModal(modal) {
     if (!modal.classList.contains("open")) return;
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
+    if (modal === detailModal) syncTicketQueryParam(null);
     if (lastTriggerEl && document.contains(lastTriggerEl)) {
       lastTriggerEl.focus();
       lastTriggerEl = null;
@@ -410,6 +419,7 @@
     const data = load();
     const ticket = data.tickets.find(t => t.id === ticketId);
     if (!ticket) return;
+    syncTicketQueryParam(ticket.id);
 
     const publicComments = ticket.comments.filter(c => !c.internal);
     document.getElementById("detailTitle").textContent = `${ticket.id} — ${ticket.title}`;
@@ -935,6 +945,24 @@
   ticketsToolbar.appendChild(exportJsonBtn);
   ticketsToolbar.appendChild(printTicketsBtn);
 
+  function handleDeepLinkFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const ticketParam = (params.get("ticket") || "").trim();
+    if (!ticketParam) return;
+    const data = load();
+    const target = data.tickets.find(t => t.id.toLowerCase() === ticketParam.toLowerCase());
+    if (!target) {
+      showToast(`Ticket "${ticketParam}" not found.`, "error");
+      return;
+    }
+    if (target.createdById && target.createdById !== currentUserId) {
+      currentUserId = target.createdById;
+      render();
+    }
+    openTicketDetail(target.id);
+  }
+
   window.addEventListener("storage", render);
   render();
+  handleDeepLinkFromUrl();
 })();
