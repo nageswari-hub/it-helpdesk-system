@@ -17,11 +17,54 @@
   function renderCategories(data) {
     const container = document.getElementById("categoryList");
     container.innerHTML = data.categories.map((cat, idx) => `
-      <div class="comment-item" style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="comment-item" style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
         <span>${escapeHtml(cat)}</span>
-        <button class="btn btn-danger btn-sm" data-del-cat="${idx}" ${data.categories.length <= 1 ? "disabled" : ""}>Remove</button>
+        <div class="toolbar">
+          <button type="button" class="btn btn-secondary btn-sm" data-rename-cat="${idx}">Rename</button>
+          <button type="button" class="btn btn-danger btn-sm" data-del-cat="${idx}" ${data.categories.length <= 1 ? "disabled" : ""}>Remove</button>
+        </div>
       </div>
     `).join("");
+
+    container.querySelectorAll("[data-rename-cat]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.renameCat);
+        const fresh = load();
+        const oldName = fresh.categories[idx];
+        if (!oldName) return;
+        const entered = window.prompt(`Rename category "${oldName}" to:`, oldName);
+        if (entered === null) return;
+        const nextName = entered.trim();
+        if (!nextName || nextName === oldName) return;
+        if (fresh.categories.some((c, i) => i !== idx && c.toLowerCase() === nextName.toLowerCase())) {
+          window.alert(`Category "${nextName}" already exists.`);
+          return;
+        }
+        patch(d => {
+          d.categories[idx] = nextName;
+          let ticketCount = 0;
+          let kbCount = 0;
+          (d.tickets || []).forEach(t => {
+            if (t.category === oldName) {
+              t.category = nextName;
+              ticketCount += 1;
+            }
+          });
+          (d.kbArticles || []).forEach(kb => {
+            if (kb.category === oldName) {
+              kb.category = nextName;
+              kbCount += 1;
+            }
+          });
+          if (d.routingRules && Object.prototype.hasOwnProperty.call(d.routingRules, oldName)) {
+            d.routingRules[nextName] = d.routingRules[oldName];
+            delete d.routingRules[oldName];
+          }
+          addAudit(d, "System Admin", `Renamed category "${oldName}" to "${nextName}" (updated ${ticketCount} tickets, ${kbCount} KB articles)`);
+        });
+        render();
+      });
+    });
 
     container.querySelectorAll("[data-del-cat]").forEach(btn => {
       btn.addEventListener("click", () => {
