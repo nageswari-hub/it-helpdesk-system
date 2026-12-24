@@ -133,6 +133,11 @@
             <textarea id="ticketDescription" rows="4" maxlength="1000" required placeholder="Describe what happened, device model, or error message..."></textarea>
             <small id="descError" class="muted" style="color:var(--danger); display:none;"></small>
           </div>
+          <div class="form-group">
+            <label for="ticketAttachment">Screenshot or Log File (optional, max 300 KB)</label>
+            <input type="file" id="ticketAttachment" accept=".png,.jpg,.jpeg,.txt,.log" />
+            <div id="attachmentPreview" style="margin-top:0.45rem;"></div>
+          </div>
           <div class="toolbar" style="justify-content: flex-end;">
             <button type="submit" class="btn btn-primary">Submit Ticket</button>
           </div>
