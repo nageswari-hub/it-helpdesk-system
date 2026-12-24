@@ -807,9 +807,57 @@
     });
   }
 
+  function escapeCsvValue(val) {
+    const str = val == null ? "" : String(val);
+    if (/[",\n\r]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  function exportVisibleQueueCsv() {
+    const tickets = getFilteredSortedTickets(load());
+    if (!tickets.length) {
+      showActionFeedback("No tickets in the current view to export.", true);
+      return;
+    }
+
+    const headers = ["Ticket ID", "Title", "Requester", "Category", "Priority", "Status", "Assignee", "Created At"];
+    const rows = tickets.map(t => [
+      t.id,
+      t.title,
+      t.createdByName,
+      t.category,
+      t.priority,
+      t.status,
+      t.assignedToName || "Unassigned",
+      t.createdAt
+    ]);
+
+    const csv = [headers, ...rows]
+      .map(row => row.map(escapeCsvValue).join(","))
+      .join("\r\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const dateTag = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `agent-queue-${dateTag}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showActionFeedback(`Exported ${tickets.length} ticket(s) to CSV.`);
+  }
+
   const printQueueBtn = document.getElementById("printQueueBtn");
   if (printQueueBtn) {
     printQueueBtn.addEventListener("click", () => window.print());
+  }
+  const exportCsvBtn = document.getElementById("exportCsvBtn");
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener("click", exportVisibleQueueCsv);
   }
 
   document.querySelectorAll("#columnToggle [data-col-toggle]").forEach(cb => {
