@@ -24,6 +24,7 @@
     setTimeout(() => el.remove(), 3000);
   }
 
+<<<<<<< Updated upstream
   const safeHtml = str =>
     escapeHtml(str == null ? "" : str).replace(/'/g, "&#39;");
 
@@ -32,6 +33,8 @@
     return /^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : "";
   }
 
+=======
+>>>>>>> Stashed changes
   let currentUserId = "u1";
   let selectedTicketId = null;
 
