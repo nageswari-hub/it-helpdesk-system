@@ -321,12 +321,31 @@
     });
   }
 
+  function hasActiveFilters() {
+    return (
+      agentSearch.value.trim() !== "" ||
+      statusFilter.value !== "ALL" ||
+      priorityFilter.value !== "ALL" ||
+      categoryFilter.value !== "ALL" ||
+      assigneeFilter.value !== "ALL"
+    );
+  }
+
   function renderTable(data) {
     const sorted = getFilteredSortedTickets(data);
 
     const tbody = document.getElementById("agentTableBody");
     if (!sorted.length) {
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No tickets in this queue view.</td></tr>`;
+      const filteredEmpty = hasActiveFilters();
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${
+        filteredEmpty
+          ? `No tickets match your current search or filters. <button type="button" class="btn btn-secondary btn-sm" data-empty-reset style="margin-left:0.5rem;">Reset Filters</button>`
+          : "No tickets in this queue view."
+      }</td></tr>`;
+      const resetBtn = tbody.querySelector("[data-empty-reset]");
+      if (resetBtn && resetFiltersBtn) {
+        resetBtn.addEventListener("click", () => resetFiltersBtn.click());
+      }
       updateBulkBar([]);
       return;
     }
