@@ -70,6 +70,10 @@
             <option value="ALL">All Assignees</option>
           </select>
           <button type="button" class="btn btn-secondary btn-sm" id="resetFiltersBtn">Reset Filters</button>
+          <div class="toolbar" id="viewToggle" style="gap:0.25rem;">
+            <button type="button" class="btn btn-primary btn-sm" data-view="table">Table</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-view="kanban">Kanban</button>
+          </div>
         </div>
       </div>
       <div id="queueActionFeedback" class="muted" role="status" aria-live="polite" style="padding:0 1.25rem 0.5rem; font-size:0.85rem; display:none;"></div>
@@ -89,6 +93,7 @@
           <tbody id="agentTableBody"></tbody>
         </table>
       </div>
+      <div class="kanban-board" id="agentKanbanBoard" style="display:none;"></div>
     </section>
   </main>
 
