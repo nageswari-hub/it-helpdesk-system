@@ -480,6 +480,50 @@
     return valid;
   }
 
+  const categorySelect = document.getElementById("ticketCategory");
+
+  function getDraftKey() {
+    return `employee_ticket_draft_${currentUserId}`;
+  }
+
+  function saveDraft() {
+    const draft = {
+      title: titleInput.value,
+      category: categorySelect.value,
+      priority: prioritySelect.value,
+      description: descInput.value
+    };
+    if (!draft.title && !draft.description) {
+      localStorage.removeItem(getDraftKey());
+      return;
+    }
+    localStorage.setItem(getDraftKey(), JSON.stringify(draft));
+  }
+
+  function clearDraft() {
+    localStorage.removeItem(getDraftKey());
+  }
+
+  function restoreDraft() {
+    try {
+      const raw = localStorage.getItem(getDraftKey());
+      if (!raw) return false;
+      const draft = JSON.parse(raw);
+      if (draft.title) titleInput.value = draft.title;
+      if (draft.description) descInput.value = draft.description;
+      if (draft.category && [...categorySelect.options].some(o => o.value === draft.category)) {
+        categorySelect.value = draft.category;
+      }
+      if (draft.priority) prioritySelect.value = draft.priority;
+      updateCounters();
+      updateKbSuggestions();
+      updateSlaPreview();
+      return Boolean(draft.title || draft.description);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function resetCreateFormState() {
     titleError.style.display = "none";
     descError.style.display = "none";
@@ -491,21 +535,29 @@
     updateSlaPreview();
   }
 
-  prioritySelect.addEventListener("change", updateSlaPreview);
+  categorySelect.addEventListener("change", saveDraft);
+  prioritySelect.addEventListener("change", () => {
+    updateSlaPreview();
+    saveDraft();
+  });
 
   titleInput.addEventListener("input", () => {
     updateCounters();
     updateKbSuggestions();
+    saveDraft();
     if (titleInput.value.trim().length >= 5) titleError.style.display = "none";
   });
 
   descInput.addEventListener("input", () => {
     updateCounters();
+    saveDraft();
     if (descInput.value.trim().length >= 15) descError.style.display = "none";
   });
 
   document.getElementById("newTicketBtn").addEventListener("click", () => {
+    document.getElementById("createTicketForm").reset();
     resetCreateFormState();
+    restoreDraft();
     createModal.classList.add("open");
   });
   document.getElementById("closeCreateModal").addEventListener("click", () => createModal.classList.remove("open"));
@@ -517,8 +569,8 @@
 
     const created = createTicket({
       title: titleInput.value.trim(),
-      category: document.getElementById("ticketCategory").value,
-      priority: document.getElementById("ticketPriority").value,
+      category: categorySelect.value,
+      priority: prioritySelect.value,
       description: descInput.value.trim(),
       createdById: currentUserId
     });
@@ -529,6 +581,7 @@
         if (target) target.attachment = attachmentCopy;
       });
     }
+    clearDraft();
     e.target.reset();
     resetCreateFormState();
     createModal.classList.remove("open");
