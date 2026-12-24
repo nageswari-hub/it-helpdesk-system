@@ -565,6 +565,7 @@
       <div class="toolbar" style="margin-bottom:1.1rem;">
         <button id="saveTicketChanges" class="btn btn-primary btn-sm">Save Ticket Updates</button>
         <button id="quickResolve" class="btn btn-success btn-sm">Mark Resolved</button>
+        <button type="button" id="copyTicketDetails" class="btn btn-secondary btn-sm">Copy Details</button>
       </div>
 
       <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0;" />
@@ -628,6 +629,40 @@
       }, currentAgent.name);
       openWorkModal(ticket.id);
       render();
+    });
+
+    document.getElementById("copyTicketDetails").addEventListener("click", async () => {
+      const summary = [
+        `ID: ${ticket.id}`,
+        `Title: ${ticket.title}`,
+        `Requester: ${ticket.createdByName}`,
+        `Category: ${ticket.category}`,
+        `Priority: ${ticket.priority}`,
+        `Status: ${ticket.status}`,
+        `Assignee: ${ticket.assignedToName || "Unassigned"}`,
+        `Created: ${ticket.createdAt}`,
+        `Description: ${ticket.description}`
+      ].join("\n");
+
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(summary);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = summary;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          if (!ok) throw new Error("Copy failed");
+        }
+        showActionFeedback(`Copied details for ${ticket.id} to clipboard.`);
+      } catch (err) {
+        showActionFeedback(`Failed to copy details for ${ticket.id}.`, true);
+      }
     });
 
     document.getElementById("cannedSelect").addEventListener("change", e => {
