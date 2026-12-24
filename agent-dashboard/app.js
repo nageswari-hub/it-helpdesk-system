@@ -91,6 +91,7 @@
 
   let activeAgentId = "u3";
   let activeTicketId = null;
+  let lastFocusedBeforeWorkModal = null;
   let currentTab = "ALL";
   let currentView = "table";
   let currentDensity = "comfortable";
@@ -553,7 +554,17 @@
     });
   }
 
+  function getFocusableElements(container) {
+    if (!container) return [];
+    return Array.from(
+      container.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+    ).filter(el => !el.disabled && el.offsetParent !== null);
+  }
+
   function openWorkModal(ticketId) {
+    if (workModal && !workModal.classList.contains("open")) {
+      lastFocusedBeforeWorkModal = document.activeElement;
+    }
     activeTicketId = ticketId;
     updateActiveTicketHighlight();
     const data = load();
@@ -815,6 +826,10 @@
 
     workModal.classList.add("open");
     updateDetailReadingProgress();
+    const firstFocusable = document.getElementById("closeWorkModal") || getFocusableElements(workModalDialog)[0];
+    if (firstFocusable && typeof firstFocusable.focus === "function") {
+      firstFocusable.focus();
+    }
   }
 
   function updateDetailReadingProgress() {
@@ -1090,6 +1105,38 @@
       render();
     }
   });
+  function closeWorkModalDialog() {
+    activeTicketId = null;
+    updateActiveTicketHighlight();
+    setReadingMode(false);
+    setModalFullscreen(false);
+    workModal.classList.remove("open");
+    if (lastFocusedBeforeWorkModal && document.contains(lastFocusedBeforeWorkModal) && typeof lastFocusedBeforeWorkModal.focus === "function") {
+      lastFocusedBeforeWorkModal.focus();
+    }
+    lastFocusedBeforeWorkModal = null;
+  }
+
+  if (workModal) {
+    workModal.addEventListener("keydown", e => {
+      if (e.key !== "Tab" || !workModal.classList.contains("open")) return;
+      const focusable = getFocusableElements(workModalDialog);
+      if (!focusable.length) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
   document.addEventListener("keydown", e => {
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
     const active = document.activeElement;
@@ -1185,6 +1232,38 @@
     });
   }
 
+  function closeWorkModalDialog() {
+    activeTicketId = null;
+    updateActiveTicketHighlight();
+    setReadingMode(false);
+    setModalFullscreen(false);
+    workModal.classList.remove("open");
+    if (lastFocusedBeforeWorkModal && document.contains(lastFocusedBeforeWorkModal) && typeof lastFocusedBeforeWorkModal.focus === "function") {
+      lastFocusedBeforeWorkModal.focus();
+    }
+    lastFocusedBeforeWorkModal = null;
+  }
+
+  if (workModal) {
+    workModal.addEventListener("keydown", e => {
+      if (e.key !== "Tab" || !workModal.classList.contains("open")) return;
+      const focusable = getFocusableElements(workModalDialog);
+      if (!focusable.length) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && shortcutsModal && shortcutsModal.classList.contains("open")) {
       e.preventDefault();
@@ -1197,11 +1276,7 @@
       return;
     }
     e.preventDefault();
-    activeTicketId = null;
-    updateActiveTicketHighlight();
-    setReadingMode(false);
-    setModalFullscreen(false);
-    workModal.classList.remove("open");
+    closeWorkModalDialog();
   });
   let lastCrossTabAlertAt = 0;
   window.addEventListener("storage", e => {
