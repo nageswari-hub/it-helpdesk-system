@@ -807,6 +807,11 @@
     });
   }
 
+  const printQueueBtn = document.getElementById("printQueueBtn");
+  if (printQueueBtn) {
+    printQueueBtn.addEventListener("click", () => window.print());
+  }
+
   document.querySelectorAll("#columnToggle [data-col-toggle]").forEach(cb => {
     cb.addEventListener("change", () => {
       const col = cb.dataset.colToggle;

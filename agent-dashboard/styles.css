@@ -82,3 +82,33 @@
   outline: 2px solid var(--primary, #2563eb);
   outline-offset: -2px;
 }
+
+@media print {
+  .topbar,
+  .page-header .toolbar,
+  #agentKpis,
+  .card-header,
+  #bulkActionBar,
+  #queueActionFeedback,
+  .modal-backdrop,
+  .ticket-select-cb,
+  .table-wrap th:first-child,
+  .table-wrap td:first-child,
+  .table-wrap th:last-child,
+  .table-wrap td:last-child,
+  .kanban-card .toolbar {
+    display: none !important;
+  }
+
+  .container,
+  .card,
+  .table-wrap {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+}
