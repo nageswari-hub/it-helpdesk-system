@@ -14,6 +14,8 @@
 
   const toastStack = document.createElement("div");
   toastStack.className = "toast-stack";
+  toastStack.setAttribute("role", "status");
+  toastStack.setAttribute("aria-live", "polite");
   document.body.appendChild(toastStack);
 
   function showToast(message, type = "success") {
@@ -37,12 +39,14 @@
   function openModal(modal, focusTarget) {
     lastTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
     if (focusTarget) setTimeout(() => focusTarget.focus(), 0);
   }
 
   function closeModal(modal) {
     if (!modal.classList.contains("open")) return;
     modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
     if (lastTriggerEl && document.contains(lastTriggerEl)) {
       lastTriggerEl.focus();
       lastTriggerEl = null;
