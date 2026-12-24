@@ -81,7 +81,21 @@
   const categoryFilter = document.getElementById("categoryFilter");
   const assigneeFilter = document.getElementById("assigneeFilter");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
+  const queueActionFeedback = document.getElementById("queueActionFeedback");
   const workModal = document.getElementById("workModal");
+
+  let feedbackTimer = null;
+
+  function showActionFeedback(message, isError = false) {
+    if (!queueActionFeedback) return;
+    queueActionFeedback.textContent = message;
+    queueActionFeedback.style.display = "block";
+    queueActionFeedback.style.color = isError ? "var(--danger, #dc2626)" : "var(--success, #16a34a)";
+    if (feedbackTimer) clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(() => {
+      queueActionFeedback.style.display = "none";
+    }, 3500);
+  }
 
   function renderAgentSelect(data) {
     const agents = data.users.filter(u => u.role === "Support Agent" && u.active);
@@ -175,9 +189,12 @@
           <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
           <td>${escapeHtml(t.assignedToName)}</td>
           <td>
-            <div class="toolbar">
-              ${!t.assignedToId ? `<button class="btn btn-primary btn-sm" data-claim="${t.id}">Claim</button>` : ""}
-              <button class="btn btn-secondary btn-sm" data-work="${t.id}">Manage</button>
+            <div class="toolbar" style="flex-wrap:wrap; gap:0.35rem;">
+              ${!t.assignedToId ? `<button class="btn btn-primary btn-sm" data-claim="${escapeHtml(t.id)}">Claim</button>` : ""}
+              <select class="row-status-select" data-row-status="${escapeHtml(t.id)}" aria-label="Status for ${escapeHtml(t.id)}" style="padding:0.25rem 0.4rem; font-size:0.8rem;">
+                ${["Open", "In Progress", "Waiting on User", "Resolved"].map(s => `<option value="${s}" ${t.status === s ? "selected" : ""}>${s}</option>`).join("")}
+              </select>
+              <button class="btn btn-secondary btn-sm" data-work="${escapeHtml(t.id)}">Manage</button>
             </div>
           </td>
         </tr>
@@ -186,9 +203,52 @@
 
     tbody.querySelectorAll("[data-claim]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const currentAgent = data.users.find(u => u.id === activeAgentId);
-        updateTicket(btn.dataset.claim, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
-        render();
+        const row = btn.closest("tr");
+        const controls = row ? row.querySelectorAll("button, select") : [btn];
+        controls.forEach(el => { el.disabled = true; });
+        try {
+          const currentAgent = data.users.find(u => u.id === activeAgentId);
+          if (!currentAgent) {
+            showActionFeedback("No active agent selected.", true);
+            controls.forEach(el => { el.disabled = false; });
+            return;
+          }
+          const updated = updateTicket(btn.dataset.claim, { assignedToId: activeAgentId, status: "In Progress" }, currentAgent.name);
+          if (!updated) {
+            showActionFeedback(`Failed to claim ${btn.dataset.claim}.`, true);
+            controls.forEach(el => { el.disabled = false; });
+            return;
+          }
+          showActionFeedback(`Claimed ${btn.dataset.claim} and set to In Progress.`);
+          render();
+        } catch (err) {
+          showActionFeedback(`Error claiming ${btn.dataset.claim}.`, true);
+          controls.forEach(el => { el.disabled = false; });
+        }
+      });
+    });
+
+    tbody.querySelectorAll("[data-row-status]").forEach(select => {
+      select.addEventListener("change", () => {
+        const ticketId = select.dataset.rowStatus;
+        const newStatus = select.value;
+        const row = select.closest("tr");
+        const controls = row ? row.querySelectorAll("button, select") : [select];
+        controls.forEach(el => { el.disabled = true; });
+        try {
+          const currentAgent = data.users.find(u => u.id === activeAgentId);
+          const updated = updateTicket(ticketId, { status: newStatus }, currentAgent ? currentAgent.name : "Support Agent");
+          if (!updated) {
+            showActionFeedback(`Failed to update status for ${ticketId}.`, true);
+            controls.forEach(el => { el.disabled = false; });
+            return;
+          }
+          showActionFeedback(`Updated ${ticketId} status to ${newStatus}.`);
+          render();
+        } catch (err) {
+          showActionFeedback(`Error updating ${ticketId}.`, true);
+          controls.forEach(el => { el.disabled = false; });
+        }
       });
     });
 
