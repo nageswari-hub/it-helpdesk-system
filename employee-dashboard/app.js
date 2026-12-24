@@ -77,16 +77,47 @@
     return `<span class="cat-pill">${icon} ${escapeHtml(category)}</span>`;
   }
 
-  function renderUserDropdown(data) {
-    const employees = data.users.filter(u => u.role === "Employee" && u.active);
-    if (!employees.find(u => u.id === currentUserId) && employees.length) {
-      currentUserId = employees[0].id;
+  function isEmployeeActive(data, userId) {
+    const user = (data.users || []).find(u => u.id === userId);
+    return Boolean(user && user.role === "Employee" && user.active !== false);
+  }
+
+  function renderDisabledBanner(data) {
+    const active = isEmployeeActive(data, currentUserId);
+    const newBtn = document.getElementById("newTicketBtn");
+    newBtn.disabled = !active;
+
+    let banner = document.getElementById("disabledAccountBanner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "disabledAccountBanner";
+      banner.setAttribute("role", "alert");
+      banner.style.cssText = "display:none; margin-bottom:1rem; padding:0.75rem 1rem; border-radius:8px; background:var(--danger-soft); color:var(--danger); border:1px solid #fecaca; font-weight:600; font-size:0.86rem;";
+      const kpiEl = document.getElementById("employeeKpis");
+      kpiEl.parentElement.insertBefore(banner, kpiEl);
     }
-    employeeSelect.innerHTML = employees
-      .map(u => `<option value="${safeHtml(u.id)}" ${u.id === currentUserId ? "selected" : ""}>${safeHtml(u.name)} (${safeHtml(u.department)})</option>`)
+
+    if (!active) {
+      banner.textContent = "Account disabled: You cannot create new tickets or post replies while this employee account is inactive. Contact your System Admin.";
+      banner.style.display = "block";
+    } else {
+      banner.style.display = "none";
+    }
+  }
+
+  function renderUserDropdown(data) {
+    const allEmployees = data.users.filter(u => u.role === "Employee");
+    const activeEmployees = allEmployees.filter(u => u.active);
+    if (!allEmployees.find(u => u.id === currentUserId) && activeEmployees.length) {
+      currentUserId = activeEmployees[0].id;
+    } else if (!allEmployees.find(u => u.id === currentUserId) && allEmployees.length) {
+      currentUserId = allEmployees[0].id;
+    }
+    employeeSelect.innerHTML = allEmployees
+      .map(u => `<option value="${safeHtml(u.id)}" ${u.id === currentUserId ? "selected" : ""}>${safeHtml(u.name)} (${safeHtml(u.department)})${u.active ? "" : " [Disabled]"}</option>`)
       .join("");
 
-    const activeUser = employees.find(u => u.id === currentUserId);
+    const activeUser = allEmployees.find(u => u.id === currentUserId);
     let deptBadge = document.getElementById("employeeDeptBadge");
     if (!deptBadge) {
       deptBadge = document.createElement("span");
@@ -95,6 +126,7 @@
       employeeSelect.parentElement.insertBefore(deptBadge, employeeSelect);
     }
     deptBadge.textContent = activeUser ? `Dept: ${activeUser.department}` : "";
+    renderDisabledBanner(data);
   }
 
   function renderCategories(data) {
@@ -739,6 +771,11 @@
   });
 
   document.getElementById("newTicketBtn").addEventListener("click", () => {
+    if (!isEmployeeActive(load(), currentUserId)) {
+      render();
+      showToast("Disabled account cannot raise tickets.", "error");
+      return;
+    }
     document.getElementById("createTicketForm").reset();
     resetCreateFormState();
     restoreDraft();
@@ -780,6 +817,12 @@
 
   document.getElementById("createTicketForm").addEventListener("submit", async e => {
     e.preventDefault();
+    if (!isEmployeeActive(load(), currentUserId)) {
+      closeModal(createModal);
+      render();
+      showToast("Ticket blocked: employee account is disabled.", "error");
+      return;
+    }
     if (!validateTicketForm()) return;
 
     try {
