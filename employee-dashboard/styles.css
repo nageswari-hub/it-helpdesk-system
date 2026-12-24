@@ -206,3 +206,47 @@
 .toast-success { background: var(--success); }
 .toast-error { background: var(--danger); }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+@media (max-width: 768px) {
+  .employee-actions-toolbar {
+    width: 100%;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  #paginationBar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .toast-stack {
+    left: 1rem;
+    right: 1rem;
+    bottom: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .stepper {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+  }
+
+  .notif-dropdown {
+    left: 0;
+    right: auto !important;
+  }
+}
+
