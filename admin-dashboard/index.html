@@ -227,6 +227,28 @@
       </div>
     </section>
 
+    <!-- Global Canned Responses -->
+    <section class="card">
+      <div class="card-header">
+        <h3>Global Canned Responses</h3>
+        <span class="muted">Manage reusable reply templates shared across support agents</span>
+      </div>
+      <div class="card-body">
+        <form id="cannedForm" style="margin-bottom:1rem;">
+          <input type="hidden" id="cannedIndex" />
+          <div class="form-group" style="margin-bottom:0.65rem;">
+            <label for="cannedText">Response Template</label>
+            <textarea id="cannedText" rows="2" required placeholder="e.g., Please clear your browser cache and try again."></textarea>
+          </div>
+          <div class="toolbar">
+            <button type="submit" id="cannedSubmitBtn" class="btn btn-primary btn-sm">Add Template</button>
+            <button type="button" id="cannedCancelBtn" class="btn btn-secondary btn-sm" style="display:none;">Cancel Edit</button>
+          </div>
+        </form>
+        <div id="cannedList"></div>
+      </div>
+    </section>
+
     <!-- Audit Log -->
     <section class="card">
       <div class="card-header">
