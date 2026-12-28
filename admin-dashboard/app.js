@@ -2,6 +2,25 @@
   const { load, save, reset, patch, addAudit, formatTimeAgo, escapeHtml } = window.HelpdeskStore;
   const SUPPORT_GROUPS = ["L1 Desk", "Network", "Hardware", "Security"];
 
+  function getAdminService() {
+    if (window.AdminService) return Promise.resolve(window.AdminService);
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-admin-service="true"]');
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.AdminService), { once: true });
+        existing.addEventListener("error", reject, { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "service.js";
+      script.dataset.adminService = "true";
+      script.onload = () => resolve(window.AdminService);
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  getAdminService().catch(() => {});
+
   function renderKpis(data) {
     const activeUsers = data.users.filter(u => u.active).length;
     const agents = data.users.filter(u => u.role === "Support Agent" && u.active).length;
@@ -40,39 +59,17 @@
           window.alert(`Category "${nextName}" already exists.`);
           return;
         }
-        patch(d => {
-          d.categories[idx] = nextName;
-          let ticketCount = 0;
-          let kbCount = 0;
-          (d.tickets || []).forEach(t => {
-            if (t.category === oldName) {
-              t.category = nextName;
-              ticketCount += 1;
-            }
-          });
-          (d.kbArticles || []).forEach(kb => {
-            if (kb.category === oldName) {
-              kb.category = nextName;
-              kbCount += 1;
-            }
-          });
-          if (d.routingRules && Object.prototype.hasOwnProperty.call(d.routingRules, oldName)) {
-            d.routingRules[nextName] = d.routingRules[oldName];
-            delete d.routingRules[oldName];
-          }
-          addAudit(d, "System Admin", `Renamed category "${oldName}" to "${nextName}" (updated ${ticketCount} tickets, ${kbCount} KB articles)`);
-        });
-        render();
+        getAdminService()
+          .then(svc => svc.renameCategory(idx, nextName))
+          .then(render);
       });
     });
 
     container.querySelectorAll("[data-del-cat]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const fresh = load();
-        const removed = fresh.categories.splice(Number(btn.dataset.delCat), 1);
-        addAudit(fresh, "System Admin", `Removed ticket category "${removed[0]}"`);
-        save(fresh);
-        render();
+        getAdminService()
+          .then(svc => svc.removeCategory(Number(btn.dataset.delCat)))
+          .then(render);
       });
     });
   }
@@ -166,14 +163,9 @@
 
     tbody.querySelectorAll("[data-role-user]").forEach(sel => {
       sel.addEventListener("change", () => {
-        const fresh = load();
-        const user = fresh.users.find(u => u.id === sel.dataset.roleUser);
-        if (user) {
-          user.role = sel.value;
-          addAudit(fresh, "System Admin", `Changed ${user.name}'s role to ${sel.value}`);
-          save(fresh);
-          render();
-        }
+        getAdminService()
+          .then(svc => svc.setUserRole(sel.dataset.roleUser, sel.value))
+          .then(render);
       });
     });
 
@@ -212,10 +204,9 @@
             if (!ok) return;
           }
         }
-        user.active = !user.active;
-        addAudit(fresh, "System Admin", `${user.active ? "Enabled" : "Disabled"} user ${user.name}`);
-        save(fresh);
-        render();
+        getAdminService()
+          .then(svc => svc.toggleUserActive(user.id))
+          .then(render);
       });
     });
   }
@@ -736,14 +727,10 @@
     const input = document.getElementById("newCategoryInput");
     const val = input.value.trim();
     if (!val) return;
-    const data = load();
-    if (!data.categories.includes(val)) {
-      data.categories.push(val);
-      addAudit(data, "System Admin", `Added ticket category "${val}"`);
-      save(data);
-    }
     input.value = "";
-    render();
+    getAdminService()
+      .then(svc => svc.addCategory(val))
+      .then(render);
   });
 
   const slaFormEl = document.getElementById("slaForm");
@@ -818,11 +805,9 @@
     }
 
     slaErrorBox.style.display = "none";
-    const data = load();
-    data.slaPolicies = draft;
-    addAudit(data, "System Admin", "Updated SLA target response and resolution hours");
-    save(data);
-    render();
+    getAdminService()
+      .then(svc => svc.updateSlaPolicies(draft))
+      .then(render);
   });
 
   const slaModeForm = document.getElementById("slaModeForm");
