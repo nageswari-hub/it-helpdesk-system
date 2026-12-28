@@ -63,6 +63,38 @@
             <div id="slaRows"></div>
             <button type="submit" class="btn btn-primary btn-sm">Save SLA Policies</button>
           </form>
+          <hr style="border:0; border-top:1px solid var(--border); margin:1rem 0;" />
+          <form id="slaModeForm">
+            <div class="form-row" style="margin-bottom:0.65rem;">
+              <div class="form-group" style="margin:0;">
+                <label for="slaModeSelect">SLA Calculation Mode</label>
+                <select id="slaModeSelect">
+                  <option value="business">Business Hours</option>
+                  <option value="24x7">24/7 Continuous</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;" id="workDaysGroup">
+                <label for="workDaysSelect">Working Days</label>
+                <select id="workDaysSelect">
+                  <option value="Mon-Fri">Mon–Fri</option>
+                  <option value="Mon-Sat">Mon–Sat</option>
+                  <option value="Sun-Thu">Sun–Thu</option>
+                </select>
+              </div>
+            </div>
+            <div id="businessHoursFields" class="form-row" style="margin-bottom:0.65rem;">
+              <div class="form-group" style="margin:0;">
+                <label for="workStartInput">Start Time</label>
+                <input type="time" id="workStartInput" value="09:00" />
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="workEndInput">End Time</label>
+                <input type="time" id="workEndInput" value="18:00" />
+              </div>
+            </div>
+            <small id="slaModeError" style="color:var(--danger); display:none; margin-bottom:0.5rem;"></small>
+            <button type="submit" class="btn btn-secondary btn-sm">Save SLA Mode</button>
+          </form>
         </div>
       </section>
     </div>
