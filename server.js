@@ -1,45 +1,33 @@
-const http = require("http");
-const fs = require("fs");
+require("dotenv").config();
 const path = require("path");
+const express = require("express");
+const cors = require("cors");
+const { connectDatabase } = require("./backend/db");
+const apiRoutes = require("./backend/routes");
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
 
-const MIME_TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".svg": "image/svg+xml"
-};
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: "2mb" }));
 
-const server = http.createServer((req, res) => {
-  const cleanUrl = (req.url || "/").split("?")[0];
-  let filePath = path.join(ROOT, cleanUrl === "/" ? "index.html" : cleanUrl);
+// Mount MongoDB Atlas REST API
+app.use("/api", apiRoutes);
 
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
-    res.end("Forbidden");
-    return;
-  }
+// Serve static frontend files (all 4 role-based dashboards)
+app.use(express.static(ROOT));
 
-  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(filePath, "index.html");
-  }
+app.get("/", (req, res) => {
+  res.sendFile(path.join(ROOT, "index.html"));
+});
 
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
-      res.writeHead(err.code === "ENOENT" ? 404 : 500);
-      res.end(err.code === "ENOENT" ? "Not Found" : "Server Error");
-      return;
-    }
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
-    res.end(content);
+async function startServer() {
+  await connectDatabase();
+  app.listen(PORT, () => {
+    console.log(`IT Helpdesk running at http://localhost:${PORT}`);
+    console.log(`API health endpoint:  http://localhost:${PORT}/api/health`);
   });
-});
+}
 
-server.listen(PORT, () => {
-  console.log(`IT Helpdesk running at http://localhost:${PORT}`);
-});
+startServer();

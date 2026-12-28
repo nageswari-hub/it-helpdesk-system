@@ -29,9 +29,9 @@
     <div class="page-header">
       <div>
         <h2>Operations &amp; SLA Overview</h2>
-        <p>Monitor team performance, rebalance agent workloads, and export ticket reports.</p>
+        <p>Monitor team performance, rebalance agent workloads, and export ticket reports. <span id="lastUpdatedLabel" class="muted" style="font-size:0.8rem;"></span></p>
       </div>
-      <div class="toolbar">
+      <div class="toolbar no-print">
         <select id="timeWindowFilter" aria-label="Time window filter">
           <option value="ALL">All Time</option>
           <option value="TODAY">Today</option>
@@ -41,13 +41,34 @@
         <select id="categoryFilter" aria-label="Category filter">
           <option value="ALL">All Categories</option>
         </select>
-        <button id="exportCsvBtn" class="btn btn-primary">Export CSV Report</button>
+        <select id="autoRefreshSelect" aria-label="Auto refresh interval">
+          <option value="0">Refresh: Off</option>
+          <option value="15000">Refresh: 15s</option>
+          <option value="60000">Refresh: 60s</option>
+        </select>
+        <button type="button" id="wallboardToggleBtn" class="btn btn-secondary btn-sm">Wallboard Mode</button>
+        <button type="button" id="printSummaryBtn" class="btn btn-secondary btn-sm">Print / PDF</button>
+        <button type="button" id="exportJsonBtn" class="btn btn-secondary btn-sm">Export JSON</button>
+        <button type="button" id="exportCsvBtn" class="btn btn-primary btn-sm">Export CSV Report</button>
       </div>
+    </div>
+
+    <div class="print-only-header">
+      <strong>IT Helpdesk — Executive SLA Summary Report</strong>
+      <span id="printGeneratedAt"></span>
     </div>
 
     <section id="slaAlertBanner" class="sla-alert-banner" aria-live="polite" aria-label="SLA alerts"></section>
 
     <div class="kpi-grid" id="managerKpis"></div>
+
+    <section class="card" id="agingSpotlightCard" aria-labelledby="agingSpotlightHeading">
+      <div class="card-header">
+        <h3 id="agingSpotlightHeading">Aging Unassigned Tickets Spotlight</h3>
+        <span class="muted">Unassigned tickets exceeding policy first-response hours</span>
+      </div>
+      <div class="card-body" id="agingSpotlightBody"></div>
+    </section>
 
     <section class="card" aria-labelledby="statusDistHeading">
       <div class="card-header">
@@ -67,6 +88,7 @@
       <section class="card">
         <div class="card-header">
           <h3>Tickets by Category</h3>
+          <span class="muted" style="font-size:0.78rem;">Click a bar to drill down</span>
         </div>
         <div class="card-body" id="categoryChart"></div>
       </section>
@@ -74,6 +96,7 @@
       <section class="card">
         <div class="card-header">
           <h3>Tickets by Priority</h3>
+          <span class="muted" style="font-size:0.78rem;">Click a bar to drill down</span>
         </div>
         <div class="card-body" id="priorityChart"></div>
       </section>
@@ -82,13 +105,25 @@
     <section class="card" aria-labelledby="deptChartHeading">
       <div class="card-header">
         <h3 id="deptChartHeading">Tickets by Department</h3>
+        <span class="muted" style="font-size:0.78rem;">Click a bar to drill down</span>
       </div>
       <div class="card-body" id="departmentChart" aria-label="Tickets by Department"></div>
     </section>
 
     <section class="card">
       <div class="card-header">
-        <h3>Agent Workload Distribution</h3>
+        <h3>Agent Performance Scorecard &amp; Workload</h3>
+        <div class="toolbar no-print">
+          <label for="highLoadThresholdSelect" class="muted" style="font-size:0.82rem;">High Load ≥</label>
+          <select id="highLoadThresholdSelect" aria-label="High load ticket threshold">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4" selected>4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+          <button type="button" id="autoBalanceBtn" class="btn btn-primary btn-sm">Auto-Balance Unassigned</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -96,8 +131,11 @@
             <tr>
               <th>Support Agent</th>
               <th>Department</th>
-              <th>Active Tickets</th>
-              <th>Resolved Tickets</th>
+              <th>Active</th>
+              <th>Resolved</th>
+              <th>Avg Resolution</th>
+              <th>CSAT</th>
+              <th>SLA Breaches</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -128,7 +166,42 @@
     </section>
   </main>
 
+  <!-- Escalation Reason Modal (PR #10) -->
+  <div class="modal-backdrop" id="escalationModal" role="dialog" aria-modal="true" aria-labelledby="escalationModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="escalationModalTitle">Escalate Ticket to Critical</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeEscalationModal">Cancel</button>
+      </div>
+      <div class="modal-body">
+        <form id="escalationForm">
+          <input type="hidden" id="escalateTicketId" />
+          <p id="escalateTicketSummary" class="muted" style="margin-bottom:0.75rem;"></p>
+          <div class="form-group">
+            <label for="escalationReasonInput">Escalation Reason (recorded in audit log)</label>
+            <textarea id="escalationReasonInput" rows="3" required placeholder="e.g., Executive impact, outage affecting Finance payroll deadline..."></textarea>
+          </div>
+          <div class="toolbar" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-danger btn-sm">Confirm Escalation → Critical</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Drill-Down Modal (PR #11) -->
+  <div class="modal-backdrop" id="drilldownModal" role="dialog" aria-modal="true" aria-labelledby="drilldownModalTitle">
+    <div class="modal" style="max-width:720px;">
+      <div class="modal-header">
+        <h3 id="drilldownModalTitle">Filtered Tickets</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeDrilldownModal">Close</button>
+      </div>
+      <div class="modal-body" id="drilldownModalBody"></div>
+    </div>
+  </div>
+
   <script src="../shared/store.js"></script>
+  <script src="service.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

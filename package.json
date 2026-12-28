@@ -1,9 +1,19 @@
 {
   "name": "it-helpdesk-system",
   "version": "1.0.0",
-  "description": "IT Helpdesk & Ticket Management System with 4 individual role-based dashboards",
+  "description": "IT Helpdesk & Ticket Management System with 4 role-based dashboards and MongoDB Atlas backend",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "seed": "node backend/seed.js",
+    "seed:reset": "node backend/seed.js --reset",
+    "test:admin": "node admin-dashboard/tests.js",
+    "test:manager": "node manager-dashboard/tests.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.5"
   }
 }
