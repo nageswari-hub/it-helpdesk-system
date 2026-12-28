@@ -480,9 +480,46 @@
     render();
   });
 
+  const auditKeywordInput = document.getElementById("auditKeywordInput");
+  const auditActorFilter = document.getElementById("auditActorFilter");
+  const auditFilterCount = document.getElementById("auditFilterCount");
+
+  function getFilteredAuditLogs(data) {
+    const logs = data.auditLogs || [];
+    const keyword = (auditKeywordInput ? auditKeywordInput.value : "").trim().toLowerCase();
+    const actor = auditActorFilter ? auditActorFilter.value : "ALL";
+    return logs.filter(a => {
+      const matchesActor = actor === "ALL" || a.actor === actor;
+      const matchesKeyword =
+        !keyword ||
+        (a.action || "").toLowerCase().includes(keyword) ||
+        (a.actor || "").toLowerCase().includes(keyword);
+      return matchesActor && matchesKeyword;
+    });
+  }
+
   function renderAudit(data) {
     const container = document.getElementById("auditList");
-    container.innerHTML = data.auditLogs.slice(0, 15).map(a => `
+    const logs = data.auditLogs || [];
+    if (auditActorFilter) {
+      const prev = auditActorFilter.value || "ALL";
+      const actors = Array.from(new Set(logs.map(a => a.actor).filter(Boolean))).sort();
+      auditActorFilter.innerHTML = `<option value="ALL">All Actors</option>` +
+        actors.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
+      auditActorFilter.value = actors.includes(prev) ? prev : "ALL";
+    }
+
+    const filtered = getFilteredAuditLogs(data);
+    if (auditFilterCount) {
+      auditFilterCount.textContent = `${filtered.length} of ${logs.length}`;
+    }
+
+    if (!filtered.length) {
+      container.innerHTML = `<div class="empty-state">No audit events match your filters.</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.slice(0, 50).map(a => `
       <div class="comment-item">
         <div class="comment-meta">
           <strong>${escapeHtml(a.actor)}</strong>
@@ -491,6 +528,36 @@
         <div style="font-size:0.86rem;">${escapeHtml(a.action)}</div>
       </div>
     `).join("");
+  }
+
+  function csvCell(val) {
+    const s = String(val ?? "");
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+
+  if (auditKeywordInput) {
+    auditKeywordInput.addEventListener("input", () => renderAudit(load()));
+  }
+  if (auditActorFilter) {
+    auditActorFilter.addEventListener("change", () => renderAudit(load()));
+  }
+  const exportAuditCsvBtn = document.getElementById("exportAuditCsvBtn");
+  if (exportAuditCsvBtn) {
+    exportAuditCsvBtn.addEventListener("click", () => {
+      const filtered = getFilteredAuditLogs(load());
+      const rows = [["ID", "Timestamp", "Actor", "Action"]];
+      filtered.forEach(a => rows.push([a.id, a.timestamp, a.actor, a.action]));
+      const csv = rows.map(r => r.map(csvCell).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    });
   }
 
   function render() {

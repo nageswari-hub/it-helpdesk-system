@@ -253,6 +253,14 @@
     <section class="card">
       <div class="card-header">
         <h3>Recent Audit Trail</h3>
+        <div class="toolbar">
+          <input type="text" id="auditKeywordInput" placeholder="Filter by keyword..." aria-label="Filter audit logs by keyword" />
+          <select id="auditActorFilter" aria-label="Filter audit logs by actor">
+            <option value="ALL">All Actors</option>
+          </select>
+          <span id="auditFilterCount" class="muted"></span>
+          <button type="button" id="exportAuditCsvBtn" class="btn btn-secondary btn-sm">Export CSV</button>
+        </div>
       </div>
       <div class="card-body" id="auditList"></div>
     </section>
