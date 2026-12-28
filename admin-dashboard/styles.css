@@ -1,1 +1,31 @@
 /* System Admin Dashboard-specific styles (kept isolated from shared/styles.css to avoid merge conflicts) */
+.matrix-table th:not(:first-child),
+.matrix-table td:not(:first-child) {
+  text-align: center;
+}
+
+.perm-yes {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.perm-no {
+  color: var(--text-muted);
+}
+
+.sla-error-box {
+  display: none;
+  margin: 0.6rem 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid #fecaca;
+}
+
+.sla-input-error {
+  border-color: var(--danger) !important;
+  background: #fef2f2 !important;
+}
