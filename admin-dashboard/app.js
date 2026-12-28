@@ -308,6 +308,7 @@
     renderKpis(data);
     renderCategories(data);
     renderSla(data);
+    renderSlaMode(data);
     renderUsers(data);
     renderRoutingRules(data);
     renderPermissionsMatrix();
@@ -405,6 +406,65 @@
     data.slaPolicies = draft;
     addAudit(data, "System Admin", "Updated SLA target response and resolution hours");
     save(data);
+    render();
+  });
+
+  const slaModeForm = document.getElementById("slaModeForm");
+  const slaModeSelect = document.getElementById("slaModeSelect");
+  const workDaysGroup = document.getElementById("workDaysGroup");
+  const workDaysSelect = document.getElementById("workDaysSelect");
+  const businessHoursFields = document.getElementById("businessHoursFields");
+  const workStartInput = document.getElementById("workStartInput");
+  const workEndInput = document.getElementById("workEndInput");
+  const slaModeError = document.getElementById("slaModeError");
+
+  function toggleBusinessHoursInputs() {
+    const isBusiness = slaModeSelect.value === "business";
+    businessHoursFields.style.display = isBusiness ? "" : "none";
+    workDaysGroup.style.display = isBusiness ? "" : "none";
+    workStartInput.disabled = !isBusiness;
+    workEndInput.disabled = !isBusiness;
+    workDaysSelect.disabled = !isBusiness;
+  }
+
+  function renderSlaMode(data) {
+    const settings = data.settings || {};
+    const bh = settings.businessHours || {};
+    slaModeSelect.value = settings.slaMode === "24x7" ? "24x7" : "business";
+    workDaysSelect.value = bh.days || "Mon-Fri";
+    workStartInput.value = bh.start || "09:00";
+    workEndInput.value = bh.end || "18:00";
+    slaModeError.style.display = "none";
+    toggleBusinessHoursInputs();
+  }
+
+  slaModeSelect.addEventListener("change", toggleBusinessHoursInputs);
+
+  slaModeForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const slaMode = slaModeSelect.value === "24x7" ? "24x7" : "business";
+    const start = workStartInput.value;
+    const end = workEndInput.value;
+    const days = workDaysSelect.value;
+
+    if (slaMode === "business" && (!start || !end || start >= end)) {
+      slaModeError.textContent = "Working hours end time must be after start time.";
+      slaModeError.style.display = "block";
+      return;
+    }
+
+    slaModeError.style.display = "none";
+    patch(d => {
+      d.settings = {
+        ...(d.settings || {}),
+        slaMode,
+        businessHours: { start, end, days }
+      };
+      const summary = slaMode === "24x7"
+        ? "Set SLA mode to 24/7 Continuous"
+        : `Set SLA mode to Business Hours (${days}, ${start}–${end})`;
+      addAudit(d, "System Admin", summary);
+    });
     render();
   });
 
