@@ -21,6 +21,70 @@
   }
   getAdminService().catch(() => {});
 
+  const toastContainer = document.createElement("div");
+  toastContainer.className = "admin-toast-container";
+  toastContainer.setAttribute("aria-live", "polite");
+  document.body.appendChild(toastContainer);
+
+  function showToast(message, isError = false) {
+    const el = document.createElement("div");
+    el.className = `admin-toast${isError ? " admin-toast-error" : ""}`;
+    el.setAttribute("role", isError ? "alert" : "status");
+    el.textContent = message;
+    toastContainer.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("show"));
+    setTimeout(() => {
+      el.classList.remove("show");
+      setTimeout(() => el.remove(), 220);
+    }, 2800);
+  }
+
+  const dirtyForms = new Set();
+  const TRACKED_FORM_IDS = ["slaForm", "slaModeForm", "ticketIdForm", "notificationsForm", "kbForm", "cannedForm"];
+
+  function setFormDirty(formId, isDirty) {
+    const form = document.getElementById(formId);
+    if (!form) return;
+    if (isDirty) dirtyForms.add(formId);
+    else dirtyForms.delete(formId);
+
+    const card = form.closest("section.card");
+    const heading = card ? card.querySelector(".card-header h3") : null;
+    if (!heading) return;
+    const badgeId = `unsaved-${formId}`;
+    let badge = document.getElementById(badgeId);
+    const anyDirtyInCard = Array.from(dirtyForms).some(id => {
+      const f = document.getElementById(id);
+      return f && f.closest("section.card") === card;
+    });
+    if (anyDirtyInCard && !badge) {
+      badge = document.createElement("span");
+      badge.id = badgeId;
+      badge.className = "unsaved-badge";
+      badge.textContent = "Unsaved";
+      heading.appendChild(badge);
+    } else if (!anyDirtyInCard && badge) {
+      badge.remove();
+    }
+  }
+
+  function bindDirtyTracking() {
+    TRACKED_FORM_IDS.forEach(id => {
+      const form = document.getElementById(id);
+      if (!form || form.dataset.dirtyBound) return;
+      form.dataset.dirtyBound = "true";
+      form.addEventListener("input", () => setFormDirty(id, true));
+      form.addEventListener("change", () => setFormDirty(id, true));
+    });
+  }
+
+  window.addEventListener("beforeunload", e => {
+    if (dirtyForms.size > 0) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
   function renderKpis(data) {
     const activeUsers = data.users.filter(u => u.active).length;
     const agents = data.users.filter(u => u.role === "Support Agent" && u.active).length;
@@ -567,6 +631,8 @@
       };
       addAudit(d, "System Admin", `Updated ticket ID format to "${prefix}${seq}"`);
     });
+    setFormDirty("ticketIdForm", false);
+    showToast(`Ticket ID format saved (${prefix}${seq}).`);
     render();
   });
 
@@ -640,6 +706,8 @@
         };
         addAudit(d, "System Admin", "Updated notification webhook and email integration settings");
       });
+      setFormDirty("notificationsForm", false);
+      showToast("Notification settings saved.");
       render();
     });
   }
@@ -720,6 +788,7 @@
     renderTicketIdSettings(data);
     renderNotificationsSettings(data);
     renderAudit(data);
+    bindDirtyTracking();
   }
 
   document.getElementById("categoryForm").addEventListener("submit", e => {
@@ -807,7 +876,11 @@
     slaErrorBox.style.display = "none";
     getAdminService()
       .then(svc => svc.updateSlaPolicies(draft))
-      .then(render);
+      .then(() => {
+        setFormDirty("slaForm", false);
+        showToast("SLA target policies saved.");
+        render();
+      });
   });
 
   const slaModeForm = document.getElementById("slaModeForm");
@@ -866,6 +939,8 @@
         : `Set SLA mode to Business Hours (${days}, ${start}–${end})`;
       addAudit(d, "System Admin", summary);
     });
+    setFormDirty("slaModeForm", false);
+    showToast("SLA calculation mode saved.");
     render();
   });
 
