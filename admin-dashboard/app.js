@@ -290,6 +290,116 @@
     });
   }
 
+  function renderKbArticles(data) {
+    const catSelect = document.getElementById("kbCategory");
+    const listEl = document.getElementById("kbList");
+    if (!catSelect || !listEl) return;
+
+    const currentCat = catSelect.value;
+    catSelect.innerHTML = (data.categories || []).map(c =>
+      `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`
+    ).join("");
+    if (currentCat && (data.categories || []).includes(currentCat)) {
+      catSelect.value = currentCat;
+    }
+
+    const articles = data.kbArticles || [];
+    if (!articles.length) {
+      listEl.innerHTML = `<div class="empty-state">No knowledge base articles yet.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = articles.map(kb => `
+      <div class="comment-item" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem;">
+        <div style="flex:1;">
+          <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.25rem;">
+            <strong>${escapeHtml(kb.title)}</strong>
+            <span class="badge badge-resolved">${escapeHtml(kb.category)}</span>
+            <span class="muted" style="font-size:0.78rem;">${kb.helpfulCount || 0} helpful</span>
+          </div>
+          <div style="font-size:0.86rem;">${escapeHtml(kb.solution)}</div>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-kb="${escapeHtml(kb.id)}">Edit</button>
+          <button type="button" class="btn btn-danger btn-sm" data-del-kb="${escapeHtml(kb.id)}">Delete</button>
+        </div>
+      </div>
+    `).join("");
+
+    listEl.querySelectorAll("[data-edit-kb]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const fresh = load();
+        const kb = (fresh.kbArticles || []).find(a => a.id === btn.dataset.editKb);
+        if (!kb) return;
+        document.getElementById("kbId").value = kb.id;
+        document.getElementById("kbTitle").value = kb.title;
+        document.getElementById("kbCategory").value = kb.category;
+        document.getElementById("kbSolution").value = kb.solution;
+        document.getElementById("kbSubmitBtn").textContent = "Save Changes";
+        document.getElementById("kbCancelBtn").style.display = "";
+      });
+    });
+
+    listEl.querySelectorAll("[data-del-kb]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.delKb;
+        patch(d => {
+          d.kbArticles = d.kbArticles || [];
+          const idx = d.kbArticles.findIndex(a => a.id === id);
+          if (idx === -1) return;
+          const [removed] = d.kbArticles.splice(idx, 1);
+          addAudit(d, "System Admin", `Deleted KB article "${removed.title}"`);
+        });
+        resetKbForm();
+        render();
+      });
+    });
+  }
+
+  function resetKbForm() {
+    const form = document.getElementById("kbForm");
+    if (!form) return;
+    form.reset();
+    document.getElementById("kbId").value = "";
+    document.getElementById("kbSubmitBtn").textContent = "Add Article";
+    document.getElementById("kbCancelBtn").style.display = "none";
+  }
+
+  document.getElementById("kbCancelBtn").addEventListener("click", resetKbForm);
+
+  document.getElementById("kbForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const id = document.getElementById("kbId").value;
+    const title = document.getElementById("kbTitle").value.trim();
+    const category = document.getElementById("kbCategory").value;
+    const solution = document.getElementById("kbSolution").value.trim();
+    if (!title || !category || !solution) return;
+
+    patch(d => {
+      d.kbArticles = d.kbArticles || [];
+      if (id) {
+        const target = d.kbArticles.find(a => a.id === id);
+        if (target) {
+          target.title = title;
+          target.category = category;
+          target.solution = solution;
+          addAudit(d, "System Admin", `Updated KB article "${title}"`);
+        }
+      } else {
+        d.kbArticles.unshift({
+          id: "kb" + Date.now(),
+          title,
+          category,
+          solution,
+          helpfulCount: 0
+        });
+        addAudit(d, "System Admin", `Added KB article "${title}"`);
+      }
+    });
+    resetKbForm();
+    render();
+  });
+
   function renderAudit(data) {
     const container = document.getElementById("auditList");
     container.innerHTML = data.auditLogs.slice(0, 15).map(a => `
@@ -312,6 +422,7 @@
     renderUsers(data);
     renderRoutingRules(data);
     renderPermissionsMatrix();
+    renderKbArticles(data);
     renderAudit(data);
   }
 
