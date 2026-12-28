@@ -813,6 +813,94 @@
     render();
   });
 
+  const backupJsonBtn = document.getElementById("backupJsonBtn");
+  const restoreJsonBtn = document.getElementById("restoreJsonBtn");
+  const restoreJsonInput = document.getElementById("restoreJsonInput");
+  const backupStatusMsg = document.getElementById("backupStatusMsg");
+
+  function showBackupStatus(message, isError) {
+    if (!backupStatusMsg) return;
+    backupStatusMsg.textContent = message;
+    backupStatusMsg.style.display = "block";
+    backupStatusMsg.style.background = isError ? "var(--danger-soft)" : "#ecfdf5";
+    backupStatusMsg.style.color = isError ? "var(--danger)" : "var(--success)";
+    backupStatusMsg.style.border = isError ? "1px solid #fecaca" : "1px solid #a7f3d0";
+  }
+
+  function validateBackupSchema(obj) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      return "Backup file must contain a JSON object.";
+    }
+    const requiredArrays = ["users", "categories", "tickets", "auditLogs"];
+    for (const key of requiredArrays) {
+      if (!Array.isArray(obj[key])) return `Missing or invalid "${key}" array.`;
+    }
+    if (!obj.users.length) return "Backup must contain at least one user.";
+    if (!obj.categories.length) return "Backup must contain at least one category.";
+    if (!obj.slaPolicies || typeof obj.slaPolicies !== "object") {
+      return 'Missing or invalid "slaPolicies" object.';
+    }
+    for (const prio of ["Critical", "High", "Medium", "Low"]) {
+      const rule = obj.slaPolicies[prio];
+      if (!rule || typeof rule.responseHours !== "number" || typeof rule.resolutionHours !== "number") {
+        return `Invalid SLA policy entry for "${prio}".`;
+      }
+    }
+    for (const optArr of ["kbArticles", "cannedResponses"]) {
+      if (obj[optArr] !== undefined && !Array.isArray(obj[optArr])) {
+        return `Optional field "${optArr}" must be an array.`;
+      }
+    }
+    return null;
+  }
+
+  if (backupJsonBtn) {
+    backupJsonBtn.addEventListener("click", () => {
+      const snapshot = load();
+      const json = JSON.stringify(snapshot, null, 2);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `helpdesk-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showBackupStatus("Downloaded full system JSON backup snapshot.", false);
+    });
+  }
+
+  if (restoreJsonBtn && restoreJsonInput) {
+    restoreJsonBtn.addEventListener("click", () => {
+      restoreJsonInput.value = "";
+      restoreJsonInput.click();
+    });
+
+    restoreJsonInput.addEventListener("change", () => {
+      const file = restoreJsonInput.files && restoreJsonInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          const err = validateBackupSchema(parsed);
+          if (err) {
+            showBackupStatus(`Restore rejected: ${err}`, true);
+            return;
+          }
+          addAudit(parsed, "System Admin", `Restored full system backup from "${file.name}"`);
+          save(parsed);
+          render();
+          showBackupStatus(`Backup "${file.name}" validated and restored successfully.`, false);
+        } catch (ex) {
+          showBackupStatus("Restore rejected: File is not valid JSON.", true);
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
   document.getElementById("resetDemoBtn").addEventListener("click", () => {
     reset();
     render();

@@ -32,9 +32,13 @@
         <p>Manage user roles, ticket categories, SLA targets, and review audit activity.</p>
       </div>
       <div class="toolbar">
+        <button type="button" id="backupJsonBtn" class="btn btn-secondary btn-sm">Export JSON Backup</button>
+        <button type="button" id="restoreJsonBtn" class="btn btn-secondary btn-sm">Restore JSON</button>
+        <input type="file" id="restoreJsonInput" accept=".json,application/json" style="display:none;" />
         <button id="resetDemoBtn" class="btn btn-danger btn-sm">Reset All Demo Data</button>
       </div>
     </div>
+    <div id="backupStatusMsg" role="status" style="display:none; margin-bottom:0.85rem; padding:0.55rem 0.85rem; border-radius:8px; font-size:0.84rem; font-weight:600;"></div>
 
     <div class="kpi-grid" id="adminKpis"></div>
 
