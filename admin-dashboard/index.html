@@ -253,6 +253,48 @@
       </div>
     </section>
 
+    <!-- Notification Webhooks & Email Integrations -->
+    <section class="card">
+      <div class="card-header">
+        <h3>Notification Webhooks &amp; Email</h3>
+        <span class="muted">Configure Slack/Teams webhook URLs and alert triggers</span>
+      </div>
+      <div class="card-body">
+        <form id="notificationsForm">
+          <div class="form-row" style="margin-bottom:0.65rem;">
+            <div class="form-group" style="margin:0;">
+              <label for="slackWebhookInput">Slack Webhook URL</label>
+              <input type="url" id="slackWebhookInput" placeholder="https://hooks.slack.com/services/..." />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="teamsWebhookInput">Microsoft Teams Webhook URL</label>
+              <input type="url" id="teamsWebhookInput" placeholder="https://outlook.office.com/webhook/..." />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0.65rem;">
+            <label for="notifyEmailInput">Escalation Alert Email</label>
+            <input type="email" id="notifyEmailInput" placeholder="it-alerts@company.com" />
+          </div>
+          <div class="toolbar" style="margin-bottom:0.75rem; flex-wrap:wrap; gap:1rem;">
+            <label style="display:flex; align-items:center; gap:0.35rem; font-size:0.86rem;">
+              <input type="checkbox" id="trigCritical" /> Critical ticket created
+            </label>
+            <label style="display:flex; align-items:center; gap:0.35rem; font-size:0.86rem;">
+              <input type="checkbox" id="trigSlaBreach" /> SLA breach warning
+            </label>
+            <label style="display:flex; align-items:center; gap:0.35rem; font-size:0.86rem;">
+              <input type="checkbox" id="trigNewTicket" /> Any new ticket
+            </label>
+            <label style="display:flex; align-items:center; gap:0.35rem; font-size:0.86rem;">
+              <input type="checkbox" id="trigResolved" /> Ticket resolved
+            </label>
+          </div>
+          <small id="notificationsError" style="color:var(--danger); display:none; margin-bottom:0.5rem;"></small>
+          <button type="submit" class="btn btn-primary btn-sm">Save Notification Settings</button>
+        </form>
+      </div>
+    </section>
+
     <!-- Audit Log -->
     <section class="card">
       <div class="card-header">

@@ -579,6 +579,80 @@
     render();
   });
 
+  const notificationsForm = document.getElementById("notificationsForm");
+  const slackWebhookInput = document.getElementById("slackWebhookInput");
+  const teamsWebhookInput = document.getElementById("teamsWebhookInput");
+  const notifyEmailInput = document.getElementById("notifyEmailInput");
+  const trigCritical = document.getElementById("trigCritical");
+  const trigSlaBreach = document.getElementById("trigSlaBreach");
+  const trigNewTicket = document.getElementById("trigNewTicket");
+  const trigResolved = document.getElementById("trigResolved");
+  const notificationsError = document.getElementById("notificationsError");
+
+  function isValidHttpUrl(value) {
+    if (!value) return true;
+    try {
+      const u = new URL(value);
+      return u.protocol === "https:" || u.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }
+
+  function renderNotificationsSettings(data) {
+    if (!notificationsForm) return;
+    const notif = (data.settings && data.settings.notifications) || {};
+    const triggers = notif.triggers || {};
+    slackWebhookInput.value = notif.slackWebhookUrl || "";
+    teamsWebhookInput.value = notif.teamsWebhookUrl || "";
+    notifyEmailInput.value = notif.alertEmail || "";
+    trigCritical.checked = triggers.onCritical !== false;
+    trigSlaBreach.checked = triggers.onSlaBreach !== false;
+    trigNewTicket.checked = Boolean(triggers.onNewTicket);
+    trigResolved.checked = Boolean(triggers.onResolved);
+    notificationsError.style.display = "none";
+  }
+
+  if (notificationsForm) {
+    notificationsForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const slackWebhookUrl = slackWebhookInput.value.trim();
+      const teamsWebhookUrl = teamsWebhookInput.value.trim();
+      const alertEmail = notifyEmailInput.value.trim();
+
+      if (!isValidHttpUrl(slackWebhookUrl)) {
+        notificationsError.textContent = "Slack webhook URL must start with https:// or http://.";
+        notificationsError.style.display = "block";
+        return;
+      }
+      if (!isValidHttpUrl(teamsWebhookUrl)) {
+        notificationsError.textContent = "Teams webhook URL must start with https:// or http://.";
+        notificationsError.style.display = "block";
+        return;
+      }
+
+      notificationsError.style.display = "none";
+      patch(d => {
+        d.settings = {
+          ...(d.settings || {}),
+          notifications: {
+            slackWebhookUrl,
+            teamsWebhookUrl,
+            alertEmail,
+            triggers: {
+              onCritical: trigCritical.checked,
+              onSlaBreach: trigSlaBreach.checked,
+              onNewTicket: trigNewTicket.checked,
+              onResolved: trigResolved.checked
+            }
+          }
+        };
+        addAudit(d, "System Admin", "Updated notification webhook and email integration settings");
+      });
+      render();
+    });
+  }
+
   function renderAudit(data) {
     const container = document.getElementById("auditList");
     const logs = data.auditLogs || [];
@@ -653,6 +727,7 @@
     renderKbArticles(data);
     renderCannedResponses(data);
     renderTicketIdSettings(data);
+    renderNotificationsSettings(data);
     renderAudit(data);
   }
 
