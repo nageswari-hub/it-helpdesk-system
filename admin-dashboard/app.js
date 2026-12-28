@@ -498,6 +498,87 @@
     });
   }
 
+  const auditCardEl = document.getElementById("auditList").closest("section.card");
+  const ticketIdCard = document.createElement("section");
+  ticketIdCard.className = "card";
+  ticketIdCard.id = "ticketIdSettingsCard";
+  ticketIdCard.innerHTML = `
+    <div class="card-header">
+      <h3>Ticket ID Prefix &amp; Sequence</h3>
+      <span class="muted">Customize ticket identifier format (e.g., TKT-1001 vs IT-2001)</span>
+    </div>
+    <div class="card-body">
+      <form id="ticketIdForm">
+        <div class="form-row" style="margin-bottom:0.65rem; align-items:end;">
+          <div class="form-group" style="margin:0;">
+            <label for="ticketPrefixInput">Ticket ID Prefix</label>
+            <input type="text" id="ticketPrefixInput" maxlength="12" required placeholder="TKT-" />
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="ticketSeqInput">Sequence Start</label>
+            <input type="number" id="ticketSeqInput" min="1" step="1" required placeholder="1001" />
+          </div>
+        </div>
+        <div class="toolbar" style="justify-content:space-between;">
+          <span class="muted" style="font-size:0.84rem;">Preview: <strong id="ticketIdPreview">TKT-1001</strong></span>
+          <button type="submit" class="btn btn-primary btn-sm">Save Format</button>
+        </div>
+        <small id="ticketIdError" style="color:var(--danger); display:none; margin-top:0.4rem;"></small>
+      </form>
+    </div>
+  `;
+  auditCardEl.parentNode.insertBefore(ticketIdCard, auditCardEl);
+
+  const ticketPrefixInput = document.getElementById("ticketPrefixInput");
+  const ticketSeqInput = document.getElementById("ticketSeqInput");
+  const ticketIdPreview = document.getElementById("ticketIdPreview");
+  const ticketIdError = document.getElementById("ticketIdError");
+
+  function updateTicketIdPreview() {
+    const prefix = (ticketPrefixInput.value || "TKT-").trim() || "TKT-";
+    const seq = Math.max(1, Number(ticketSeqInput.value) || 1001);
+    ticketIdPreview.textContent = `${prefix}${seq}`;
+  }
+
+  function renderTicketIdSettings(data) {
+    const settings = data.settings || {};
+    ticketPrefixInput.value = settings.ticketPrefix || "TKT-";
+    ticketSeqInput.value = settings.ticketSequenceStart || 1001;
+    ticketIdError.style.display = "none";
+    updateTicketIdPreview();
+  }
+
+  ticketPrefixInput.addEventListener("input", updateTicketIdPreview);
+  ticketSeqInput.addEventListener("input", updateTicketIdPreview);
+
+  document.getElementById("ticketIdForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const prefix = ticketPrefixInput.value.trim().toUpperCase();
+    const seq = Number(ticketSeqInput.value);
+
+    if (!/^[A-Z0-9]+[-_]?$/.test(prefix)) {
+      ticketIdError.textContent = "Prefix must use letters/numbers and optional trailing - or _ (e.g., TKT-, IT-).";
+      ticketIdError.style.display = "block";
+      return;
+    }
+    if (!Number.isInteger(seq) || seq < 1) {
+      ticketIdError.textContent = "Sequence start must be a positive whole number.";
+      ticketIdError.style.display = "block";
+      return;
+    }
+
+    ticketIdError.style.display = "none";
+    patch(d => {
+      d.settings = {
+        ...(d.settings || {}),
+        ticketPrefix: prefix,
+        ticketSequenceStart: seq
+      };
+      addAudit(d, "System Admin", `Updated ticket ID format to "${prefix}${seq}"`);
+    });
+    render();
+  });
+
   function renderAudit(data) {
     const container = document.getElementById("auditList");
     const logs = data.auditLogs || [];
@@ -571,6 +652,7 @@
     renderPermissionsMatrix();
     renderKbArticles(data);
     renderCannedResponses(data);
+    renderTicketIdSettings(data);
     renderAudit(data);
   }
 
