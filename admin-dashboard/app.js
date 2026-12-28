@@ -1,6 +1,85 @@
 (function () {
   const { load, save, reset, patch, addAudit, formatTimeAgo, escapeHtml } = window.HelpdeskStore;
   const SUPPORT_GROUPS = ["L1 Desk", "Network", "Hardware", "Security"];
+  const USERS_PER_PAGE = 8;
+  const AUDIT_PER_PAGE = 10;
+  let userCurrentPage = 1;
+  let auditCurrentPage = 1;
+
+  function sanitizeText(value, maxLen = 200) {
+    return String(value ?? "")
+      .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+      .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
+      .replace(/<[^>]*>/g, "")
+      .replace(/[\u0000-\u001F\u007F]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, maxLen);
+  }
+
+  function sanitizeUrl(value) {
+    const cleaned = String(value ?? "").trim();
+    if (!cleaned) return "";
+    try {
+      const parsed = new URL(cleaned);
+      return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function setAccessibleError(errorEl, message, inputIds = []) {
+    if (!errorEl) return;
+    if (message) {
+      errorEl.textContent = message;
+      errorEl.style.display = "block";
+      errorEl.setAttribute("role", "alert");
+      errorEl.setAttribute("aria-live", "polite");
+      inputIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.setAttribute("aria-invalid", "true");
+        if (errorEl.id) el.setAttribute("aria-describedby", errorEl.id);
+      });
+    } else {
+      errorEl.textContent = "";
+      errorEl.style.display = "none";
+      inputIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.removeAttribute("aria-invalid");
+      });
+    }
+  }
+
+  function renderPagination(container, currentPage, totalItems, pageSize, onPageChange) {
+    if (!container) return;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    if (totalItems <= pageSize) {
+      container.innerHTML = "";
+      container.style.display = "none";
+      return;
+    }
+    const start = (currentPage - 1) * pageSize + 1;
+    const end = Math.min(totalItems, currentPage * pageSize);
+    container.style.display = "flex";
+    container.innerHTML = `
+      <span class="muted">Showing ${start}–${end} of ${totalItems}</span>
+      <div class="toolbar">
+        <button type="button" class="btn btn-secondary btn-sm" data-pg-prev ${currentPage <= 1 ? "disabled" : ""}>Prev</button>
+        <span class="muted">Page ${currentPage} / ${totalPages}</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-pg-next ${currentPage >= totalPages ? "disabled" : ""}>Next</button>
+      </div>
+    `;
+    const prevBtn = container.querySelector("[data-pg-prev]");
+    const nextBtn = container.querySelector("[data-pg-next]");
+    if (prevBtn) prevBtn.addEventListener("click", () => onPageChange(Math.max(1, currentPage - 1)));
+    if (nextBtn) nextBtn.addEventListener("click", () => onPageChange(Math.min(totalPages, currentPage + 1)));
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+  });
 
   function getAdminService() {
     if (window.AdminService) return Promise.resolve(window.AdminService);
@@ -117,7 +196,7 @@
         if (!oldName) return;
         const entered = window.prompt(`Rename category "${oldName}" to:`, oldName);
         if (entered === null) return;
-        const nextName = entered.trim();
+        const nextName = sanitizeText(entered, 60);
         if (!nextName || nextName === oldName) return;
         if (fresh.categories.some((c, i) => i !== idx && c.toLowerCase() === nextName.toLowerCase())) {
           window.alert(`Category "${nextName}" already exists.`);
@@ -192,12 +271,31 @@
     }
 
     const tbody = document.getElementById("usersTableBody");
+    const usersTableWrap = tbody.closest(".table-wrap");
+    let usersPagination = document.getElementById("usersPagination");
+    if (!usersPagination && usersTableWrap) {
+      usersPagination = document.createElement("div");
+      usersPagination.id = "usersPagination";
+      usersPagination.className = "pagination-bar";
+      usersTableWrap.parentNode.insertBefore(usersPagination, usersTableWrap.nextSibling);
+    }
+
     if (!filteredUsers.length) {
       tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No users match your search or role filters.</td></tr>`;
+      renderPagination(usersPagination, 1, 0, USERS_PER_PAGE, () => {});
       return;
     }
 
-    tbody.innerHTML = filteredUsers.map(u => {
+    const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / USERS_PER_PAGE));
+    if (userCurrentPage > totalUserPages) userCurrentPage = totalUserPages;
+    const pagedUsers = filteredUsers.slice((userCurrentPage - 1) * USERS_PER_PAGE, userCurrentPage * USERS_PER_PAGE);
+
+    renderPagination(usersPagination, userCurrentPage, filteredUsers.length, USERS_PER_PAGE, nextPage => {
+      userCurrentPage = nextPage;
+      renderUsers(load());
+    });
+
+    tbody.innerHTML = pagedUsers.map(u => {
       const openCount = data.tickets.filter(t => t.assignedToId === u.id && t.status !== "Resolved" && t.status !== "Closed").length;
       return `
       <tr>
@@ -441,9 +539,9 @@
   document.getElementById("kbForm").addEventListener("submit", e => {
     e.preventDefault();
     const id = document.getElementById("kbId").value;
-    const title = document.getElementById("kbTitle").value.trim();
+    const title = sanitizeText(document.getElementById("kbTitle").value, 140);
     const category = document.getElementById("kbCategory").value;
-    const solution = document.getElementById("kbSolution").value.trim();
+    const solution = sanitizeText(document.getElementById("kbSolution").value, 2000);
     if (!title || !category || !solution) return;
 
     patch(d => {
@@ -531,7 +629,7 @@
   document.getElementById("cannedForm").addEventListener("submit", e => {
     e.preventDefault();
     const idxRaw = document.getElementById("cannedIndex").value;
-    const text = document.getElementById("cannedText").value.trim();
+    const text = sanitizeText(document.getElementById("cannedText").value, 600);
     if (!text) return;
 
     patch(d => {
@@ -689,22 +787,20 @@
   if (notificationsForm) {
     notificationsForm.addEventListener("submit", e => {
       e.preventDefault();
-      const slackWebhookUrl = slackWebhookInput.value.trim();
-      const teamsWebhookUrl = teamsWebhookInput.value.trim();
-      const alertEmail = notifyEmailInput.value.trim();
+      const slackWebhookUrl = sanitizeUrl(slackWebhookInput.value);
+      const teamsWebhookUrl = sanitizeUrl(teamsWebhookInput.value);
+      const alertEmail = sanitizeText(notifyEmailInput.value, 120);
 
-      if (!isValidHttpUrl(slackWebhookUrl)) {
-        notificationsError.textContent = "Slack webhook URL must start with https:// or http://.";
-        notificationsError.style.display = "block";
+      if (slackWebhookInput.value.trim() && !slackWebhookUrl) {
+        setAccessibleError(notificationsError, "Slack webhook URL must start with https:// or http://.", ["slackWebhookInput"]);
         return;
       }
-      if (!isValidHttpUrl(teamsWebhookUrl)) {
-        notificationsError.textContent = "Teams webhook URL must start with https:// or http://.";
-        notificationsError.style.display = "block";
+      if (teamsWebhookInput.value.trim() && !teamsWebhookUrl) {
+        setAccessibleError(notificationsError, "Teams webhook URL must start with https:// or http://.", ["teamsWebhookInput"]);
         return;
       }
 
-      notificationsError.style.display = "none";
+      setAccessibleError(notificationsError, "", ["slackWebhookInput", "teamsWebhookInput"]);
       patch(d => {
         d.settings = {
           ...(d.settings || {}),
@@ -746,10 +842,16 @@
 
     if (!filtered.length) {
       container.innerHTML = `<div class="empty-state">No audit events match your filters.</div>`;
+      const emptyPg = document.getElementById("auditPagination");
+      if (emptyPg) renderPagination(emptyPg, 1, 0, AUDIT_PER_PAGE, () => {});
       return;
     }
 
-    container.innerHTML = filtered.slice(0, 50).map(a => `
+    const totalAuditPages = Math.max(1, Math.ceil(filtered.length / AUDIT_PER_PAGE));
+    if (auditCurrentPage > totalAuditPages) auditCurrentPage = totalAuditPages;
+    const pagedLogs = filtered.slice((auditCurrentPage - 1) * AUDIT_PER_PAGE, auditCurrentPage * AUDIT_PER_PAGE);
+
+    container.innerHTML = pagedLogs.map(a => `
       <div class="comment-item">
         <div class="comment-meta">
           <strong>${escapeHtml(a.actor)}</strong>
@@ -758,6 +860,128 @@
         <div style="font-size:0.86rem;">${escapeHtml(a.action)}</div>
       </div>
     `).join("");
+
+    let auditPagination = document.getElementById("auditPagination");
+    if (!auditPagination) {
+      auditPagination = document.createElement("div");
+      auditPagination.id = "auditPagination";
+      auditPagination.className = "pagination-bar";
+      container.parentNode.appendChild(auditPagination);
+    }
+    renderPagination(auditPagination, auditCurrentPage, filtered.length, AUDIT_PER_PAGE, nextPage => {
+      auditCurrentPage = nextPage;
+      renderAudit(load());
+    });
+  }
+
+  // PR #23: Audit log retention policy & manual prune
+  const auditHeaderToolbar = auditActorFilter ? auditActorFilter.closest(".toolbar") : null;
+  if (auditHeaderToolbar && !document.getElementById("auditRetentionSelect")) {
+    const retentionSelect = document.createElement("select");
+    retentionSelect.id = "auditRetentionSelect";
+    retentionSelect.setAttribute("aria-label", "Audit log retention limit");
+    retentionSelect.innerHTML = `
+      <option value="50">Keep 50</option>
+      <option value="200">Keep 200</option>
+      <option value="500">Keep 500</option>
+    `;
+    const pruneBtn = document.createElement("button");
+    pruneBtn.type = "button";
+    pruneBtn.id = "pruneAuditBtn";
+    pruneBtn.className = "btn btn-secondary btn-sm";
+    pruneBtn.textContent = "Prune Now";
+    auditHeaderToolbar.appendChild(retentionSelect);
+    auditHeaderToolbar.appendChild(pruneBtn);
+
+    retentionSelect.addEventListener("change", () => {
+      const limit = Number(retentionSelect.value) || 50;
+      patch(d => {
+        d.settings = { ...(d.settings || {}), auditRetention: limit };
+        if (d.auditLogs.length > limit) d.auditLogs.length = limit;
+        addAudit(d, "System Admin", `Set audit retention policy to ${limit} records`);
+      });
+      auditCurrentPage = 1;
+      showToast(`Audit retention set to ${limit} entries.`);
+      render();
+    });
+
+    pruneBtn.addEventListener("click", () => {
+      const fresh = load();
+      const limit = Number((fresh.settings && fresh.settings.auditRetention) || 50);
+      const before = (fresh.auditLogs || []).length;
+      if (before <= limit) {
+        showToast(`Audit log already within retention limit (${before}/${limit}).`);
+        return;
+      }
+      patch(d => {
+        d.auditLogs = (d.auditLogs || []).slice(0, limit);
+        addAudit(d, "System Admin", `Pruned audit logs from ${before} down to ${limit} records`);
+      });
+      auditCurrentPage = 1;
+      showToast(`Pruned ${before - limit} older audit entry(s).`);
+      render();
+    });
+  }
+
+  // PR #24: System health & localStorage usage diagnostics card
+  const kpiGridEl = document.getElementById("adminKpis");
+  let healthCard = document.getElementById("systemHealthCard");
+  if (!healthCard && kpiGridEl) {
+    healthCard = document.createElement("section");
+    healthCard.className = "card";
+    healthCard.id = "systemHealthCard";
+    healthCard.innerHTML = `
+      <div class="card-header">
+        <h3>System Health &amp; Storage Diagnostics</h3>
+        <span class="muted">Live localStorage usage, schema version &amp; seed integrity</span>
+      </div>
+      <div class="card-body" id="systemHealthBody"></div>
+    `;
+    kpiGridEl.parentNode.insertBefore(healthCard, kpiGridEl.nextSibling);
+  }
+
+  function renderSystemHealth(data) {
+    const body = document.getElementById("systemHealthBody");
+    if (!body) return;
+    let bytesUsed = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        const v = localStorage.getItem(k) || "";
+        bytesUsed += (k.length + v.length) * 2;
+      }
+    } catch {
+      bytesUsed = 0;
+    }
+    const kbUsed = (bytesUsed / 1024).toFixed(1);
+    const quotaBytes = 5 * 1024 * 1024;
+    const pct = Math.min(100, (bytesUsed / quotaBytes) * 100).toFixed(1);
+    const schemaErr = validateBackupSchema(data);
+    const retention = (data.settings && data.settings.auditRetention) || 50;
+    const retentionSelect = document.getElementById("auditRetentionSelect");
+    if (retentionSelect) retentionSelect.value = String([50, 200, 500].includes(Number(retention)) ? retention : 50);
+
+    body.innerHTML = `
+      <div class="health-grid">
+        <div class="health-stat">
+          <div class="health-label">Storage Used</div>
+          <div class="health-value ${Number(pct) > 80 ? "health-warn" : ""}">${kbUsed} KB (${pct}%)</div>
+        </div>
+        <div class="health-stat">
+          <div class="health-label">Schema Version</div>
+          <div class="health-value">it_helpdesk_system_v1</div>
+        </div>
+        <div class="health-stat">
+          <div class="health-label">Seed Integrity</div>
+          <div class="health-value ${schemaErr ? "health-warn" : "health-ok"}">${schemaErr ? "Issue Detected" : "Healthy ✓"}</div>
+        </div>
+        <div class="health-stat">
+          <div class="health-label">Records</div>
+          <div class="health-value">${(data.tickets || []).length} Tickets · ${(data.kbArticles || []).length} KB</div>
+        </div>
+      </div>
+      ${schemaErr ? `<p class="muted" style="color:var(--danger); margin-top:0.5rem;">Integrity detail: ${escapeHtml(schemaErr)}</p>` : ""}
+    `;
   }
 
   function csvCell(val) {
@@ -766,10 +990,16 @@
   }
 
   if (auditKeywordInput) {
-    auditKeywordInput.addEventListener("input", () => renderAudit(load()));
+    auditKeywordInput.addEventListener("input", () => {
+      auditCurrentPage = 1;
+      renderAudit(load());
+    });
   }
   if (auditActorFilter) {
-    auditActorFilter.addEventListener("change", () => renderAudit(load()));
+    auditActorFilter.addEventListener("change", () => {
+      auditCurrentPage = 1;
+      renderAudit(load());
+    });
   }
   const exportAuditCsvBtn = document.getElementById("exportAuditCsvBtn");
   if (exportAuditCsvBtn) {
@@ -804,13 +1034,14 @@
     renderTicketIdSettings(data);
     renderNotificationsSettings(data);
     renderAudit(data);
+    renderSystemHealth(data);
     bindDirtyTracking();
   }
 
   document.getElementById("categoryForm").addEventListener("submit", e => {
     e.preventDefault();
     const input = document.getElementById("newCategoryInput");
-    const val = input.value.trim();
+    const val = sanitizeText(input.value, 60);
     if (!val) return;
     input.value = "";
     getAdminService()
@@ -882,12 +1113,20 @@
     if (!check.valid) {
       check.invalidIds.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.classList.add("sla-input-error");
+        if (el) {
+          el.classList.add("sla-input-error");
+          el.setAttribute("aria-invalid", "true");
+          el.setAttribute("aria-describedby", "slaErrorBox");
+        }
       });
       slaErrorBox.textContent = check.errors[0];
       slaErrorBox.style.display = "block";
       return;
     }
+    order.forEach(p => {
+      document.getElementById(`resp_${p}`).removeAttribute("aria-invalid");
+      document.getElementById(`res_${p}`).removeAttribute("aria-invalid");
+    });
 
     slaErrorBox.style.display = "none";
     getAdminService()
@@ -990,26 +1229,24 @@
     e.preventDefault();
     const data = load();
     const userId = document.getElementById("editUserId").value;
-    const name = document.getElementById("editUserName").value.trim();
-    const email = document.getElementById("editUserEmail").value.trim();
+    const name = sanitizeText(document.getElementById("editUserName").value, 100);
+    const email = sanitizeText(document.getElementById("editUserEmail").value, 120);
     const role = document.getElementById("editUserRole").value;
-    const department = document.getElementById("editUserDept").value.trim();
+    const department = sanitizeText(document.getElementById("editUserDept").value, 80);
 
     if (!name || !email || !department) {
-      editUserError.textContent = "Name, email, and department are required.";
-      editUserError.style.display = "block";
+      setAccessibleError(editUserError, "Name, email, and department are required.", ["editUserName", "editUserEmail", "editUserDept"]);
       return;
     }
     if (isDuplicateEmail(data.users, email, userId)) {
-      editUserError.textContent = `Another user already uses "${email}".`;
-      editUserError.style.display = "block";
+      setAccessibleError(editUserError, `Another user already uses "${email}".`, ["editUserEmail"]);
       return;
     }
     if (role !== "System Admin" && isLastActiveAdmin(data.users, userId)) {
-      editUserError.textContent = "Cannot downgrade the last active System Admin.";
-      editUserError.style.display = "block";
+      setAccessibleError(editUserError, "Cannot downgrade the last active System Admin.", ["editUserRole"]);
       return;
     }
+    setAccessibleError(editUserError, "", ["editUserName", "editUserEmail", "editUserRole", "editUserDept"]);
 
     const user = data.users.find(u => u.id === userId);
     if (user) {
@@ -1027,16 +1264,19 @@
   document.getElementById("userForm").addEventListener("submit", e => {
     e.preventDefault();
     const data = load();
-    const name = document.getElementById("userName").value.trim();
-    const email = document.getElementById("userEmail").value.trim();
+    const name = sanitizeText(document.getElementById("userName").value, 100);
+    const email = sanitizeText(document.getElementById("userEmail").value, 120);
     const role = document.getElementById("userRole").value;
-    const department = document.getElementById("userDept").value.trim();
-    if (isDuplicateEmail(data.users, email, null)) {
-      userFormError.textContent = `Cannot add user: "${email}" is already registered.`;
-      userFormError.style.display = "block";
+    const department = sanitizeText(document.getElementById("userDept").value, 80);
+    if (!name || !email || !department) {
+      setAccessibleError(userFormError, "Name, email, and department are required.", ["userName", "userEmail", "userDept"]);
       return;
     }
-    userFormError.style.display = "none";
+    if (isDuplicateEmail(data.users, email, null)) {
+      setAccessibleError(userFormError, `Cannot add user: "${email}" is already registered.`, ["userEmail"]);
+      return;
+    }
+    setAccessibleError(userFormError, "", ["userName", "userEmail", "userDept"]);
     data.users.push({
       id: "u" + Date.now(),
       name,
@@ -1139,14 +1379,62 @@
     });
   }
 
+  // PR #21: Two-step confirmation modal for Reset All Demo Data
+  const resetConfirmModal = document.getElementById("resetConfirmModal");
+  const resetConfirmInput = document.getElementById("resetConfirmInput");
+  const confirmResetBtn = document.getElementById("confirmResetBtn");
+  const closeResetConfirmModal = document.getElementById("closeResetConfirmModal");
+  const cancelResetConfirmBtn = document.getElementById("cancelResetConfirmBtn");
+
+  function closeResetModal() {
+    if (resetConfirmModal) resetConfirmModal.classList.remove("open");
+  }
+
   document.getElementById("resetDemoBtn").addEventListener("click", () => {
-    reset();
-    render();
+    if (!resetConfirmModal) {
+      if (window.confirm("Reset all demo data? This cannot be undone.")) {
+        reset();
+        render();
+      }
+      return;
+    }
+    resetConfirmInput.value = "";
+    confirmResetBtn.disabled = true;
+    resetConfirmModal.classList.add("open");
+    resetConfirmInput.focus();
   });
 
-  userSearchInput.addEventListener("input", () => renderUsers(load()));
-  userRoleFilter.addEventListener("change", () => renderUsers(load()));
-  userStatusFilter.addEventListener("change", () => renderUsers(load()));
+  if (resetConfirmInput && confirmResetBtn) {
+    resetConfirmInput.addEventListener("input", () => {
+      confirmResetBtn.disabled = resetConfirmInput.value !== "RESET";
+    });
+    confirmResetBtn.addEventListener("click", () => {
+      if (resetConfirmInput.value !== "RESET") return;
+      reset();
+      dirtyForms.clear();
+      document.querySelectorAll(".unsaved-badge").forEach(b => b.remove());
+      closeResetModal();
+      userCurrentPage = 1;
+      auditCurrentPage = 1;
+      showToast("All demo data has been reset and reseeded.");
+      render();
+    });
+  }
+  if (closeResetConfirmModal) closeResetConfirmModal.addEventListener("click", closeResetModal);
+  if (cancelResetConfirmBtn) cancelResetConfirmBtn.addEventListener("click", closeResetModal);
+
+  userSearchInput.addEventListener("input", () => {
+    userCurrentPage = 1;
+    renderUsers(load());
+  });
+  userRoleFilter.addEventListener("change", () => {
+    userCurrentPage = 1;
+    renderUsers(load());
+  });
+  userStatusFilter.addEventListener("change", () => {
+    userCurrentPage = 1;
+    renderUsers(load());
+  });
 
   const csvImportModal = document.getElementById("csvImportModal");
   const csvFileInput = document.getElementById("csvFileInput");
@@ -1178,7 +1466,10 @@
       if (idx === 0 && cols[0].toLowerCase() === "name" && (cols[1] || "").toLowerCase() === "email") {
         return;
       }
-      const [name = "", email = "", role = "", department = ""] = cols;
+      const name = sanitizeText(cols[0] || "", 100);
+      const email = sanitizeText(cols[1] || "", 120);
+      const role = sanitizeText(cols[2] || "", 40);
+      const department = sanitizeText(cols[3] || "", 80);
       const emailKey = email.toLowerCase();
       let error = "";
       if (!name || !email || !department) error = "Missing required fields";
@@ -1269,6 +1560,15 @@
     csvImportModal.classList.remove("open");
     render();
   });
+
+  window.AdminHelpers = {
+    validateSlaPolicies,
+    isDuplicateEmail,
+    isLastActiveAdmin,
+    sanitizeText,
+    sanitizeUrl,
+    validateBackupSchema
+  };
 
   window.addEventListener("storage", render);
   render();

@@ -96,7 +96,7 @@
                 <input type="time" id="workEndInput" value="18:00" />
               </div>
             </div>
-            <small id="slaModeError" style="color:var(--danger); display:none; margin-bottom:0.5rem;"></small>
+            <small id="slaModeError" role="alert" aria-live="polite" style="color:var(--danger); display:none; margin-bottom:0.5rem;"></small>
             <button type="submit" class="btn btn-secondary btn-sm">Save SLA Mode</button>
           </form>
         </div>
@@ -108,8 +108,8 @@
       <div class="card-header">
         <h3>User &amp; Role Directory</h3>
         <form id="userForm" class="toolbar">
-          <input type="text" id="userName" required placeholder="Full name" />
-          <input type="email" id="userEmail" required placeholder="Email" />
+          <input type="text" id="userName" required placeholder="Full name" aria-describedby="userFormError" />
+          <input type="email" id="userEmail" required placeholder="Email" aria-describedby="userFormError" />
           <select id="userRole">
             <option value="Employee">Employee</option>
             <option value="Support Agent">Support Agent</option>
@@ -138,7 +138,7 @@
           <span id="userFilterCount" class="muted"></span>
           <button type="button" id="openCsvImportBtn" class="btn btn-secondary btn-sm">Bulk CSV Import</button>
         </div>
-        <small id="userFormError" class="muted" style="color:var(--danger); display:none; margin-top:0.4rem;"></small>
+        <small id="userFormError" class="muted" role="alert" aria-live="polite" style="color:var(--danger); display:none; margin-top:0.4rem;"></small>
       </div>
       <div class="table-wrap">
         <table>
@@ -289,7 +289,7 @@
               <input type="checkbox" id="trigResolved" /> Ticket resolved
             </label>
           </div>
-          <small id="notificationsError" style="color:var(--danger); display:none; margin-bottom:0.5rem;"></small>
+          <small id="notificationsError" role="alert" aria-live="polite" style="color:var(--danger); display:none; margin-bottom:0.5rem;"></small>
           <button type="submit" class="btn btn-primary btn-sm">Save Notification Settings</button>
         </form>
       </div>
@@ -313,10 +313,10 @@
   </main>
 
   <!-- Edit User Profile Modal -->
-  <div class="modal-backdrop" id="editUserModal">
+  <div class="modal-backdrop" id="editUserModal" role="dialog" aria-modal="true" aria-labelledby="editUserModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3>Edit User Profile</h3>
+        <h3 id="editUserModalTitle">Edit User Profile</h3>
         <button type="button" class="btn btn-secondary btn-sm" id="closeEditUserModal">Close</button>
       </div>
       <div class="modal-body">
@@ -324,16 +324,16 @@
           <input type="hidden" id="editUserId" />
           <div class="form-group">
             <label for="editUserName">Full Name</label>
-            <input type="text" id="editUserName" required />
+            <input type="text" id="editUserName" required aria-describedby="editUserError" />
           </div>
           <div class="form-group">
             <label for="editUserEmail">Email Address</label>
-            <input type="email" id="editUserEmail" required />
+            <input type="email" id="editUserEmail" required aria-describedby="editUserError" />
           </div>
           <div class="form-row">
             <div class="form-group">
               <label for="editUserRole">Role</label>
-              <select id="editUserRole">
+              <select id="editUserRole" aria-describedby="editUserError">
                 <option value="Employee">Employee</option>
                 <option value="Support Agent">Support Agent</option>
                 <option value="IT Manager">IT Manager</option>
@@ -342,10 +342,10 @@
             </div>
             <div class="form-group">
               <label for="editUserDept">Department</label>
-              <input type="text" id="editUserDept" required />
+              <input type="text" id="editUserDept" required aria-describedby="editUserError" />
             </div>
           </div>
-          <small id="editUserError" class="muted" style="color:var(--danger); display:none; margin-bottom:0.65rem;"></small>
+          <small id="editUserError" class="muted" role="alert" aria-live="polite" style="color:var(--danger); display:none; margin-bottom:0.65rem;"></small>
           <div class="toolbar" style="justify-content:flex-end;">
             <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
           </div>
@@ -355,10 +355,10 @@
   </div>
 
   <!-- Bulk CSV User Import Modal -->
-  <div class="modal-backdrop" id="csvImportModal">
+  <div class="modal-backdrop" id="csvImportModal" role="dialog" aria-modal="true" aria-labelledby="csvImportModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3>Bulk User CSV Import</h3>
+        <h3 id="csvImportModalTitle">Bulk User CSV Import</h3>
         <button type="button" class="btn btn-secondary btn-sm" id="closeCsvImportModal">Close</button>
       </div>
       <div class="modal-body">
@@ -376,6 +376,30 @@
         <div id="csvPreviewBox" style="margin-bottom:0.85rem;"></div>
         <div class="toolbar" style="justify-content:flex-end;">
           <button type="button" id="confirmCsvImportBtn" class="btn btn-primary btn-sm" disabled>Import Valid Users</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Two-Step Reset All Demo Data Confirmation Modal -->
+  <div class="modal-backdrop" id="resetConfirmModal" role="dialog" aria-modal="true" aria-labelledby="resetConfirmModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="resetConfirmModalTitle">Confirm Reset All Demo Data</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeResetConfirmModal">Cancel</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom:0.75rem; font-size:0.9rem;">
+          This action will permanently wipe all current users, tickets, categories, SLA rules, KB articles, and audit logs, then reseed default demo data.
+        </p>
+        <div class="form-group">
+          <label for="resetConfirmInput">Type <strong>RESET</strong> to confirm</label>
+          <input type="text" id="resetConfirmInput" autocomplete="off" placeholder="RESET" aria-describedby="resetConfirmHelp" />
+          <small id="resetConfirmHelp" class="muted">Confirmation is case-sensitive.</small>
+        </div>
+        <div class="toolbar" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary btn-sm" id="cancelResetConfirmBtn">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmResetBtn" disabled>Reset &amp; Reseed</button>
         </div>
       </div>
     </div>
