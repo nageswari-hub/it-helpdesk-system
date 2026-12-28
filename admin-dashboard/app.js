@@ -400,6 +400,86 @@
     render();
   });
 
+  function renderCannedResponses(data) {
+    const listEl = document.getElementById("cannedList");
+    if (!listEl) return;
+    const templates = data.cannedResponses || [];
+    if (!templates.length) {
+      listEl.innerHTML = `<div class="empty-state">No canned response templates yet.</div>`;
+      return;
+    }
+    listEl.innerHTML = templates.map((text, idx) => `
+      <div class="comment-item" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem;">
+        <div style="flex:1; font-size:0.86rem;">${escapeHtml(text)}</div>
+        <div class="toolbar">
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-canned="${idx}">Edit</button>
+          <button type="button" class="btn btn-danger btn-sm" data-del-canned="${idx}">Delete</button>
+        </div>
+      </div>
+    `).join("");
+
+    listEl.querySelectorAll("[data-edit-canned]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.editCanned);
+        const fresh = load();
+        const text = (fresh.cannedResponses || [])[idx];
+        if (text === undefined) return;
+        document.getElementById("cannedIndex").value = String(idx);
+        document.getElementById("cannedText").value = text;
+        document.getElementById("cannedSubmitBtn").textContent = "Save Changes";
+        document.getElementById("cannedCancelBtn").style.display = "";
+      });
+    });
+
+    listEl.querySelectorAll("[data-del-canned]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.delCanned);
+        patch(d => {
+          d.cannedResponses = d.cannedResponses || [];
+          if (idx < 0 || idx >= d.cannedResponses.length) return;
+          d.cannedResponses.splice(idx, 1);
+          addAudit(d, "System Admin", `Deleted canned response template #${idx + 1}`);
+        });
+        resetCannedForm();
+        render();
+      });
+    });
+  }
+
+  function resetCannedForm() {
+    const form = document.getElementById("cannedForm");
+    if (!form) return;
+    form.reset();
+    document.getElementById("cannedIndex").value = "";
+    document.getElementById("cannedSubmitBtn").textContent = "Add Template";
+    document.getElementById("cannedCancelBtn").style.display = "none";
+  }
+
+  document.getElementById("cannedCancelBtn").addEventListener("click", resetCannedForm);
+
+  document.getElementById("cannedForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const idxRaw = document.getElementById("cannedIndex").value;
+    const text = document.getElementById("cannedText").value.trim();
+    if (!text) return;
+
+    patch(d => {
+      d.cannedResponses = d.cannedResponses || [];
+      if (idxRaw !== "") {
+        const idx = Number(idxRaw);
+        if (idx >= 0 && idx < d.cannedResponses.length) {
+          d.cannedResponses[idx] = text;
+          addAudit(d, "System Admin", `Updated canned response template #${idx + 1}`);
+        }
+      } else {
+        d.cannedResponses.push(text);
+        addAudit(d, "System Admin", "Added global canned response template");
+      }
+    });
+    resetCannedForm();
+    render();
+  });
+
   function renderAudit(data) {
     const container = document.getElementById("auditList");
     container.innerHTML = data.auditLogs.slice(0, 15).map(a => `
@@ -423,6 +503,7 @@
     renderRoutingRules(data);
     renderPermissionsMatrix();
     renderKbArticles(data);
+    renderCannedResponses(data);
     renderAudit(data);
   }
 
