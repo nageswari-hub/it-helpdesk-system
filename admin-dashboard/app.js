@@ -329,15 +329,80 @@
     render();
   });
 
-  document.getElementById("slaForm").addEventListener("submit", e => {
+  const slaFormEl = document.getElementById("slaForm");
+  const slaErrorBox = document.createElement("div");
+  slaErrorBox.id = "slaErrorBox";
+  slaErrorBox.className = "sla-error-box";
+  slaErrorBox.setAttribute("role", "alert");
+  slaFormEl.insertBefore(slaErrorBox, slaFormEl.querySelector("button[type='submit']"));
+
+  function validateSlaPolicies(draftPolicies) {
+    const order = ["Critical", "High", "Medium", "Low"];
+    const invalidIds = [];
+    const errors = [];
+
+    order.forEach(p => {
+      const rule = draftPolicies[p];
+      if (!Number.isFinite(rule.responseHours) || rule.responseHours < 1) {
+        errors.push(`${p} First Response must be at least 1 hour.`);
+        invalidIds.push(`resp_${p}`);
+      }
+      if (!Number.isFinite(rule.resolutionHours) || rule.resolutionHours < 1) {
+        errors.push(`${p} Resolution must be at least 1 hour.`);
+        invalidIds.push(`res_${p}`);
+      }
+      if (rule.responseHours > rule.resolutionHours) {
+        errors.push(`${p} First Response (${rule.responseHours}h) cannot exceed Resolution (${rule.resolutionHours}h).`);
+        invalidIds.push(`resp_${p}`, `res_${p}`);
+      }
+    });
+
+    for (let i = 0; i < order.length - 1; i += 1) {
+      const higher = order[i];
+      const lower = order[i + 1];
+      if (draftPolicies[higher].responseHours > draftPolicies[lower].responseHours) {
+        errors.push(`${higher} First Response (${draftPolicies[higher].responseHours}h) must be <= ${lower} (${draftPolicies[lower].responseHours}h).`);
+        invalidIds.push(`resp_${higher}`, `resp_${lower}`);
+      }
+      if (draftPolicies[higher].resolutionHours > draftPolicies[lower].resolutionHours) {
+        errors.push(`${higher} Resolution (${draftPolicies[higher].resolutionHours}h) must be <= ${lower} (${draftPolicies[lower].resolutionHours}h).`);
+        invalidIds.push(`res_${higher}`, `res_${lower}`);
+      }
+    }
+
+    return { valid: errors.length === 0, errors, invalidIds };
+  }
+
+  slaFormEl.addEventListener("submit", e => {
     e.preventDefault();
-    const data = load();
-    ["Critical", "High", "Medium", "Low"].forEach(p => {
-      data.slaPolicies[p] = {
-        responseHours: Math.max(1, Number(document.getElementById(`resp_${p}`).value)),
-        resolutionHours: Math.max(1, Number(document.getElementById(`res_${p}`).value))
+    const order = ["Critical", "High", "Medium", "Low"];
+    order.forEach(p => {
+      document.getElementById(`resp_${p}`).classList.remove("sla-input-error");
+      document.getElementById(`res_${p}`).classList.remove("sla-input-error");
+    });
+
+    const draft = {};
+    order.forEach(p => {
+      draft[p] = {
+        responseHours: Number(document.getElementById(`resp_${p}`).value),
+        resolutionHours: Number(document.getElementById(`res_${p}`).value)
       };
     });
+
+    const check = validateSlaPolicies(draft);
+    if (!check.valid) {
+      check.invalidIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("sla-input-error");
+      });
+      slaErrorBox.textContent = check.errors[0];
+      slaErrorBox.style.display = "block";
+      return;
+    }
+
+    slaErrorBox.style.display = "none";
+    const data = load();
+    data.slaPolicies = draft;
     addAudit(data, "System Admin", "Updated SLA target response and resolution hours");
     save(data);
     render();
