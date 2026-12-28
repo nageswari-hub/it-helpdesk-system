@@ -162,6 +162,11 @@
   const userStatusFilter = document.getElementById("userStatusFilter");
   const userFilterCount = document.getElementById("userFilterCount");
 
+  function isLastActiveAdmin(users, userId) {
+    const activeAdmins = (users || []).filter(u => u.role === "System Admin" && u.active);
+    return activeAdmins.length <= 1 && activeAdmins.some(u => u.id === userId);
+  }
+
   function renderUsers(data) {
     const query = (userSearchInput.value || "").trim().toLowerCase();
     const roleFilter = userRoleFilter.value;
@@ -227,6 +232,13 @@
 
     tbody.querySelectorAll("[data-role-user]").forEach(sel => {
       sel.addEventListener("change", () => {
+        const fresh = load();
+        const user = fresh.users.find(u => u.id === sel.dataset.roleUser);
+        if (user && sel.value !== "System Admin" && isLastActiveAdmin(fresh.users, user.id)) {
+          showToast("Blocked: Cannot downgrade the last active System Admin.", true);
+          sel.value = "System Admin";
+          return;
+        }
         getAdminService()
           .then(svc => svc.setUserRole(sel.dataset.roleUser, sel.value))
           .then(render);
@@ -257,6 +269,10 @@
         const user = fresh.users.find(u => u.id === btn.dataset.toggleUser);
         if (!user) return;
         if (user.active) {
+          if (isLastActiveAdmin(fresh.users, user.id)) {
+            showToast("Blocked: Cannot disable the last active System Admin.", true);
+            return;
+          }
           const openAssigned = fresh.tickets.filter(
             t => t.assignedToId === user.id && t.status !== "Resolved" && t.status !== "Closed"
           );
@@ -986,6 +1002,11 @@
     }
     if (isDuplicateEmail(data.users, email, userId)) {
       editUserError.textContent = `Another user already uses "${email}".`;
+      editUserError.style.display = "block";
+      return;
+    }
+    if (role !== "System Admin" && isLastActiveAdmin(data.users, userId)) {
+      editUserError.textContent = "Cannot downgrade the last active System Admin.";
       editUserError.style.display = "block";
       return;
     }
