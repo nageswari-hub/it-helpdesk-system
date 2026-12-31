@@ -279,3 +279,195 @@ select:disabled {
   background: var(--primary, #2563eb);
   transition: width 0.1s linear;
 }
+
+/* Preset filter bar & pagination */
+.preset-filter-bar {
+  padding: 0.45rem 1.25rem;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.preset-pill[aria-pressed="true"] {
+  background: var(--primary, #2563eb);
+  color: #fff;
+  border-color: var(--primary, #2563eb);
+}
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border, #e2e8f0);
+}
+
+/* Toast notifications for cross-tab alerts & actions */
+.toast-container {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 340px;
+}
+
+.toast-banner {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+  border-left: 4px solid #2563eb;
+}
+
+.toast-banner.toast-error {
+  border-left-color: #dc2626;
+  background: #7f1d1d;
+}
+
+.toast-banner.toast-alert {
+  border-left-color: #f59e0b;
+  background: #78350f;
+}
+
+.toast-banner.toast-success {
+  border-left-color: #16a34a;
+  background: #14532d;
+}
+
+/* Strict separation guard for Internal Notes vs Public Replies */
+.reply-mode-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+.reply-mode-banner {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  margin-bottom: 0.5rem;
+}
+
+.reply-mode-banner.is-public {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.reply-mode-banner.is-internal {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+#agentCommentForm.internal-mode {
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+#agentCommentForm.public-mode {
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+/* Attachment preview inside Work Modal */
+.attachment-preview-box {
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.attachment-preview-box img {
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #e2e8f0);
+  margin-top: 0.5rem;
+  display: block;
+}
+
+.attachment-preview-box pre {
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  background: #ffffff;
+  padding: 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--border, #e2e8f0);
+  max-height: 200px;
+  overflow: auto;
+  margin-top: 0.5rem;
+}
+
+/* Modal sub-tabs (Comments vs Audit Timeline) */
+.modal-subtabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+
+.timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.timeline-item {
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid var(--primary, #2563eb);
+  background: #f8fafc;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.84rem;
+}
+
+.snippet-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  background: #ffffff;
+}
+
+.badge-avail-online { background: #dcfce7; color: #166534; }
+.badge-avail-busy { background: #fee2e2; color: #991b1b; }
+.badge-avail-away { background: #fef3c7; color: #92400e; }
+
+/* Split-screen / tablet layout ergonomics (PR #29) */
+@media (max-width: 1024px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kanban-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .kanban-board {
+    grid-template-columns: 1fr;
+  }
+  .pagination-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

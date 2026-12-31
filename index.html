@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IT Helpdesk &amp; Ticket Management System — Portal</title>
   <link rel="stylesheet" href="shared/styles.css" />
+  <link rel="stylesheet" href="shared/portal-ui.css" />
+  <link rel="stylesheet" href="shared/theme.css" />
+  <link rel="stylesheet" href="shared/command-palette.css" />
   <style>
     .portal-grid {
       display: grid;
@@ -48,7 +51,7 @@
     }
   </style>
 </head>
-<body>
+<body data-dashboard="home">
   <header class="topbar">
     <div class="topbar-left">
       <div class="brand-badge">IT</div>
@@ -84,6 +87,7 @@
             <li>Search self-help Knowledge Base FAQs</li>
             <li>Reopen or rate resolved tickets</li>
           </ul>
+          <p class="muted" style="font-size:0.78rem; margin-top:0.65rem;">Demo Login: <code>aarav@company.com</code> / <code>emp123</code></p>
         </div>
         <a href="employee-dashboard/index.html" class="btn btn-primary">Open Employee Dashboard →</a>
       </div>
@@ -99,6 +103,7 @@
             <li>Public replies vs. internal agent notes</li>
             <li>One-click canned response templates</li>
           </ul>
+          <p class="muted" style="font-size:0.78rem; margin-top:0.65rem;">Demo Login: <code>rohan@company.com</code> / <code>agent123</code></p>
         </div>
         <a href="agent-dashboard/index.html" class="btn btn-primary">Open Agent Dashboard →</a>
       </div>
@@ -114,6 +119,7 @@
             <li>Agent workload &amp; ticket reassignment</li>
             <li>Export filtered ticket report to CSV</li>
           </ul>
+          <p class="muted" style="font-size:0.78rem; margin-top:0.65rem;">Demo Login: <code>vikram@company.com</code> / <code>mgr123</code></p>
         </div>
         <a href="manager-dashboard/index.html" class="btn btn-primary">Open Manager Dashboard →</a>
       </div>
@@ -129,6 +135,7 @@
             <li>Configure SLA target response/resolve hours</li>
             <li>Inspect recent system audit trail</li>
           </ul>
+          <p class="muted" style="font-size:0.78rem; margin-top:0.65rem;">Demo Login: <code>ananya@company.com</code> / <code>admin123</code></p>
         </div>
         <a href="admin-dashboard/index.html" class="btn btn-primary">Open Admin Dashboard →</a>
       </div>
@@ -136,6 +143,10 @@
   </main>
 
   <script src="shared/store.js"></script>
+  <script src="shared/portal-ui.js"></script>
+  <script src="shared/reports.js"></script>
+  <script src="shared/command-palette.js"></script>
+  <script src="shared/theme.js"></script>
   <script>
     function renderSummary() {
       const data = HelpdeskStore.load();

@@ -7,8 +7,12 @@
     "start": "node server.js",
     "seed": "node backend/seed.js",
     "seed:reset": "node backend/seed.js --reset",
+    "test:employee": "node employee-dashboard/tests.js",
+    "test:agent": "node agent-dashboard/tests.js",
+    "test:manager": "node manager-dashboard/tests.js",
     "test:admin": "node admin-dashboard/tests.js",
-    "test:manager": "node manager-dashboard/tests.js"
+    "test:backend": "node backend/tests.js",
+    "test": "node employee-dashboard/tests.js && node agent-dashboard/tests.js && node manager-dashboard/tests.js && node admin-dashboard/tests.js && node backend/tests.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

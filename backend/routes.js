@@ -2,6 +2,16 @@ const express = require("express");
 const { getDbStatus } = require("./db");
 const { seedDatabase } = require("./seed");
 const {
+  PRIORITY_ORDER,
+  VALID_ROLES,
+  sanitizeText,
+  sanitizeUrl,
+  escapeRegExp,
+  validateSlaPolicies,
+  sanitizeAttachment,
+  computeSlaMetrics
+} = require("./validators");
+const {
   User,
   Category,
   SlaPolicy,
@@ -14,55 +24,6 @@ const {
 } = require("./models");
 
 const router = express.Router();
-
-const PRIORITY_ORDER = ["Critical", "High", "Medium", "Low"];
-const VALID_ROLES = ["Employee", "Support Agent", "IT Manager", "System Admin"];
-
-function sanitizeText(value, maxLen = 200) {
-  return String(value ?? "")
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
-    .replace(/<[^>]*>/g, "")
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLen);
-}
-
-function sanitizeUrl(value) {
-  const cleaned = String(value ?? "").trim();
-  if (!cleaned) return "";
-  try {
-    const parsed = new URL(cleaned);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
-  } catch {
-    return "";
-  }
-}
-
-function validateSlaPolicies(policies) {
-  for (const p of PRIORITY_ORDER) {
-    const r = policies && policies[p];
-    if (!r || !Number.isFinite(Number(r.responseHours)) || !Number.isFinite(Number(r.resolutionHours))) {
-      return `Invalid SLA entry for "${p}".`;
-    }
-    const resp = Number(r.responseHours);
-    const res = Number(r.resolutionHours);
-    if (resp < 1 || res < 1) return `${p} hours must be at least 1.`;
-    if (resp > res) return `${p} First Response (${resp}h) cannot exceed Resolution (${res}h).`;
-  }
-  for (let i = 0; i < PRIORITY_ORDER.length - 1; i += 1) {
-    const hi = PRIORITY_ORDER[i];
-    const lo = PRIORITY_ORDER[i + 1];
-    if (Number(policies[hi].responseHours) > Number(policies[lo].responseHours)) {
-      return `${hi} First Response must be <= ${lo}.`;
-    }
-    if (Number(policies[hi].resolutionHours) > Number(policies[lo].resolutionHours)) {
-      return `${hi} Resolution must be <= ${lo}.`;
-    }
-  }
-  return null;
-}
 
 async function getGlobalSettings() {
   let doc = await Settings.findOne({ key: "global" }).lean();
@@ -233,7 +194,7 @@ router.get("/users", asyncHandler(async (req, res) => {
   if (status === "ACTIVE") filter.active = true;
   if (status === "DISABLED") filter.active = false;
   if (search) {
-    const rx = new RegExp(sanitizeText(search, 80).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    const rx = new RegExp(escapeRegExp(sanitizeText(search, 80)), "i");
     filter.$or = [{ name: rx }, { email: rx }, { department: rx }, { supportGroup: rx }];
   }
   const users = await User.find(filter, { _id: 0, createdAt: 0, updatedAt: 0 }).sort({ id: 1 }).lean();
@@ -317,6 +278,9 @@ router.patch("/users/:id", asyncHandler(async (req, res) => {
   if (req.body.department !== undefined) user.department = sanitizeText(req.body.department, 80);
   if (req.body.role !== undefined && VALID_ROLES.includes(req.body.role)) user.role = req.body.role;
   if (req.body.supportGroup !== undefined) user.supportGroup = req.body.supportGroup || null;
+  if (req.body.availability !== undefined && ["Online", "Busy", "Away"].includes(req.body.availability)) {
+    user.availability = req.body.availability;
+  }
   if (req.body.active !== undefined) user.active = nextActive;
 
   await user.save();
@@ -511,7 +475,7 @@ router.get("/tickets", asyncHandler(async (req, res) => {
   if (assignedToId) filter.assignedToId = assignedToId;
   if (createdById) filter.createdById = createdById;
   if (search) {
-    const rx = new RegExp(sanitizeText(search, 80).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    const rx = new RegExp(escapeRegExp(sanitizeText(search, 80)), "i");
     filter.$or = [{ id: rx }, { title: rx }, { description: rx }];
   }
   const tickets = await Ticket.find(filter, { _id: 0 }).sort({ createdAt: -1 }).lean();
@@ -562,7 +526,11 @@ router.post("/tickets", asyncHandler(async (req, res) => {
     updatedAt: now,
     resolvedAt: null,
     rating: null,
+    ratingComment: null,
+    resolutionSummary: null,
+    duplicateOf: null,
     escalationReason: null,
+    attachment: sanitizeAttachment(req.body.attachment),
     comments: []
   });
   await logAudit(creator ? creator.name : "Employee", `Created ${priority} ticket ${id}`);
@@ -631,6 +599,18 @@ router.patch("/tickets/:id", asyncHandler(async (req, res) => {
     ticket.rating = req.body.rating;
     changed.push("rating");
   }
+  if (req.body.ratingComment !== undefined) {
+    ticket.ratingComment = sanitizeText(req.body.ratingComment, 1000);
+    changed.push("ratingComment");
+  }
+  if (req.body.resolutionSummary !== undefined) {
+    ticket.resolutionSummary = sanitizeText(req.body.resolutionSummary, 1000);
+    changed.push("resolutionSummary");
+  }
+  if (req.body.duplicateOf !== undefined) {
+    ticket.duplicateOf = req.body.duplicateOf ? sanitizeText(req.body.duplicateOf, 40) : null;
+    changed.push("duplicateOf");
+  }
   if (req.body.escalationReason !== undefined) {
     ticket.escalationReason = sanitizeText(req.body.escalationReason, 300);
     changed.push("escalationReason");
@@ -669,7 +649,7 @@ router.get("/audit-logs", asyncHandler(async (req, res) => {
   const filter = {};
   if (actor && actor !== "ALL") filter.actor = actor;
   if (keyword) {
-    const rx = new RegExp(sanitizeText(keyword, 80).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    const rx = new RegExp(escapeRegExp(sanitizeText(keyword, 80)), "i");
     filter.$or = [{ action: rx }, { actor: rx }];
   }
   const logs = await AuditLog.find(filter, { _id: 0 })
@@ -695,49 +675,7 @@ router.post("/audit-logs/prune", asyncHandler(async (req, res) => {
 // --- Manager Analytics Summary ---
 router.get("/analytics/summary", asyncHandler(async (req, res) => {
   const state = await buildFullState();
-  const tickets = state.tickets;
-  const policies = state.slaPolicies;
-  const nowMs = Date.now();
-
-  let breached = 0;
-  let resolvedCount = 0;
-  let resolutionSumHrs = 0;
-  let ratedCount = 0;
-  let ratingSum = 0;
-  let frtCount = 0;
-  let frtSumHrs = 0;
-
-  tickets.forEach(t => {
-    const rule = policies[t.priority];
-    if (rule && t.status !== "Resolved" && t.status !== "Closed") {
-      if ((nowMs - Date.parse(t.createdAt)) / 3600000 > rule.resolutionHours) breached += 1;
-    }
-    if (t.resolvedAt) {
-      resolvedCount += 1;
-      resolutionSumHrs += (Date.parse(t.resolvedAt) - Date.parse(t.createdAt)) / 3600000;
-    }
-    if (typeof t.rating === "number") {
-      ratedCount += 1;
-      ratingSum += t.rating;
-    }
-    const firstPublicReply = (t.comments || []).find(c => !c.internal && c.role !== "Employee");
-    if (firstPublicReply) {
-      frtCount += 1;
-      frtSumHrs += Math.max(0, (Date.parse(firstPublicReply.createdAt) - Date.parse(t.createdAt)) / 3600000);
-    }
-  });
-
-  const total = tickets.length;
-  res.json({
-    totalTickets: total,
-    slaBreached: breached,
-    slaCompliancePct: total ? Math.round(((total - breached) / total) * 100) : 100,
-    avgResolutionHours: resolvedCount ? Number((resolutionSumHrs / resolvedCount).toFixed(1)) : 0,
-    avgFrtHours: frtCount ? Number((frtSumHrs / frtCount).toFixed(1)) : null,
-    avgCsat: ratedCount ? Number((ratingSum / ratedCount).toFixed(1)) : null,
-    ratedCount,
-    resolvedCount
-  });
+  res.json(computeSlaMetrics(state.tickets, state.slaPolicies));
 }));
 
 // Error handler
