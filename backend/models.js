@@ -14,6 +14,7 @@ const UserSchema = new Schema(
     },
     department: { type: String, required: true, trim: true, maxlength: 80 },
     supportGroup: { type: String, default: null },
+    availability: { type: String, enum: ["Online", "Busy", "Away"], default: "Online" },
     active: { type: Boolean, default: true }
   },
   { timestamps: true, versionKey: false }
@@ -107,6 +108,17 @@ const CommentSchema = new Schema(
   { _id: false }
 );
 
+const AttachmentSchema = new Schema(
+  {
+    name: { type: String, maxlength: 200 },
+    size: { type: Number, min: 0 },
+    type: { type: String, maxlength: 100 },
+    dataUrl: { type: String },
+    textPreview: { type: String, maxlength: 8000 }
+  },
+  { _id: false }
+);
+
 const TicketSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
@@ -133,7 +145,11 @@ const TicketSchema = new Schema(
     updatedAt: { type: String, required: true },
     resolvedAt: { type: String, default: null },
     rating: { type: Number, min: 1, max: 5, default: null },
+    ratingComment: { type: String, default: null, maxlength: 1000 },
+    resolutionSummary: { type: String, default: null, maxlength: 1000 },
+    duplicateOf: { type: String, default: null },
     escalationReason: { type: String, default: null },
+    attachment: { type: AttachmentSchema, default: null },
     comments: { type: [CommentSchema], default: [] }
   },
   { versionKey: false }

@@ -6,8 +6,11 @@
   <title>Support Agent Dashboard — IT Helpdesk</title>
   <link rel="stylesheet" href="../shared/styles.css" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="../shared/portal-ui.css" />
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <link rel="stylesheet" href="../shared/command-palette.css" />
 </head>
-<body>
+<body data-dashboard="agent">
   <header class="topbar">
     <div class="topbar-left">
       <div class="brand-badge">SA</div>
@@ -34,7 +37,14 @@
       <div class="toolbar">
         <label class="muted" for="agentSelect">Active Agent:</label>
         <select id="agentSelect"></select>
-        <button type="button" class="btn btn-secondary btn-sm" id="shortcutsHelpBtn" aria-label="Keyboard shortcuts help">Shortcuts</button>
+        <select id="agentAvailabilitySelect" aria-label="Agent availability status">
+          <option value="Online">Online</option>
+          <option value="Busy">Busy</option>
+          <option value="Away">Away</option>
+        </select>
+        <span id="availabilityBadge" class="badge badge-resolved" aria-live="polite">Online</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="manageCannedBtn">Snippets</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="shortcutsHelpBtn" aria-label="Keyboard shortcuts help">Shortcuts (?)</button>
       </div>
     </div>
 
@@ -42,11 +52,11 @@
 
     <section class="card">
       <div class="card-header">
-        <div class="tabs" id="queueTabs">
-          <button class="tab-btn active" data-tab="ALL">All Active <span class="badge" data-tab-count="ALL">0</span></button>
-          <button class="tab-btn" data-tab="MINE">Assigned to Me <span class="badge" data-tab-count="MINE">0</span></button>
-          <button class="tab-btn" data-tab="UNASSIGNED">Unassigned <span class="badge" data-tab-count="UNASSIGNED">0</span></button>
-          <button class="tab-btn" data-tab="RESOLVED">Resolved <span class="badge" data-tab-count="RESOLVED">0</span></button>
+        <div class="tabs" id="queueTabs" role="tablist" aria-label="Ticket queue tabs">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="ALL">All Active <span class="badge" data-tab-count="ALL">0</span></button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="MINE">Assigned to Me <span class="badge" data-tab-count="MINE">0</span></button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="UNASSIGNED">Unassigned <span class="badge" data-tab-count="UNASSIGNED">0</span></button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="RESOLVED">Resolved <span class="badge" data-tab-count="RESOLVED">0</span></button>
         </div>
         <div class="toolbar">
           <input type="text" id="agentSearch" placeholder="Search ticket, employee..." />
@@ -96,9 +106,16 @@
           <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">Export CSV</button>
         </div>
       </div>
+      <div id="presetFilterBar" class="toolbar preset-filter-bar" aria-label="Saved filter presets">
+        <span class="muted" style="font-size:0.8rem;">Presets:</span>
+        <button type="button" class="btn btn-secondary btn-sm preset-pill" data-preset="NONE" aria-pressed="true">Default</button>
+        <button type="button" class="btn btn-secondary btn-sm preset-pill" data-preset="MY_CRITICALS" aria-pressed="false">My Criticals</button>
+        <button type="button" class="btn btn-secondary btn-sm preset-pill" data-preset="STALE_24H" aria-pressed="false">Stale &gt;24h</button>
+      </div>
       <div id="activeFilterChips" class="toolbar" aria-label="Active filters" style="display:none; padding:0.45rem 1.25rem; border-bottom:1px solid var(--border, #e2e8f0); flex-wrap:wrap; gap:0.4rem;"></div>
       <div id="bulkActionBar" class="toolbar" style="display:none; padding:0.5rem 1.25rem; border-bottom:1px solid var(--border, #e2e8f0); background:var(--bg, #f8fafc); flex-wrap:wrap; gap:0.5rem; align-items:center;">
         <strong id="bulkSelectedCount" style="font-size:0.85rem;">0 selected</strong>
+        <button type="button" class="btn btn-primary btn-sm" id="bulkClaimBtn">Claim Selected</button>
         <select id="bulkStatusSelect" aria-label="Bulk status">
           <option value="">-- Set Status --</option>
           <option value="Open">Open</option>
@@ -132,11 +149,26 @@
         </table>
       </div>
       <div class="kanban-board" id="agentKanbanBoard" style="display:none;"></div>
+      <div id="queuePagination" class="pagination-bar" aria-label="Queue pagination">
+        <div class="toolbar" style="gap:0.4rem;">
+          <label class="muted" for="pageSizeSelect" style="font-size:0.82rem;">Rows per page:</label>
+          <select id="pageSizeSelect" aria-label="Rows per page">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        <div class="toolbar" style="gap:0.4rem;">
+          <button type="button" class="btn btn-secondary btn-sm" id="prevPageBtn">Prev</button>
+          <span id="pageIndicator" class="muted" style="font-size:0.82rem;">Page 1 of 1</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="nextPageBtn">Next</button>
+        </div>
+      </div>
     </section>
   </main>
 
   <!-- Agent Work Ticket Modal -->
-  <div class="modal-backdrop" id="workModal">
+  <div class="modal-backdrop" id="workModal" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
     <div class="modal">
       <div class="modal-header">
         <h3 id="workModalTitle">Work Ticket</h3>
@@ -167,13 +199,71 @@
           <li><kbd>/</kbd> — Focus queue search input</li>
           <li><kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd> — Move focus between queue rows</li>
           <li><kbd>Enter</kbd> — Open ticket details for focused queue row</li>
+          <li><kbd>c</kbd> — Claim focused / active unassigned ticket</li>
+          <li><kbd>r</kbd> — Focus reply box (opens active ticket if needed)</li>
+          <li><kbd>e</kbd> — Expand / open focused ticket details</li>
+          <li><kbd>?</kbd> — Open this shortcuts cheat-sheet</li>
           <li><kbd>Escape</kbd> — Clear focused search, or close open modal</li>
         </ul>
       </div>
     </div>
   </div>
 
+  <!-- Canned Response Snippet Manager Modal -->
+  <div class="modal-backdrop" id="cannedModal" role="dialog" aria-modal="true" aria-labelledby="cannedModalTitle">
+    <div class="modal" style="max-width:580px;">
+      <div class="modal-header">
+        <h3 id="cannedModalTitle">Canned Response Snippets</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeCannedModal">Close</button>
+      </div>
+      <div class="modal-body">
+        <form id="cannedForm" class="form-group" style="margin-bottom:1rem;">
+          <label for="cannedTextInput">Add or Edit Snippet</label>
+          <textarea id="cannedTextInput" rows="2" maxlength="600" required placeholder="Type a reusable technician reply template..."></textarea>
+          <div class="toolbar" style="justify-content:space-between; margin-top:0.35rem;">
+            <label style="font-size:0.84rem; display:flex; align-items:center; gap:0.4rem;">
+              <input type="checkbox" id="cannedPersonalFlag" /> Save as personal snippet (this browser only)
+            </label>
+            <div class="toolbar" style="gap:0.35rem;">
+              <button type="button" class="btn btn-secondary btn-sm" id="cannedCancelEdit" style="display:none;">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="cannedSaveBtn">Add Snippet</button>
+            </div>
+          </div>
+        </form>
+        <div id="cannedManagerList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resolution Summary Prompt Modal -->
+  <div class="modal-backdrop" id="resolveModal" role="dialog" aria-modal="true" aria-labelledby="resolveModalTitle">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 id="resolveModalTitle">Resolve Ticket</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeResolveModal">Cancel</button>
+      </div>
+      <div class="modal-body">
+        <p id="resolveModalTicketLabel" class="muted" style="margin-bottom:0.6rem;"></p>
+        <form id="resolveForm" class="form-group">
+          <label for="resolutionSummaryInput">Root Cause / Resolution Summary</label>
+          <textarea id="resolutionSummaryInput" rows="3" maxlength="1000" required placeholder="Briefly describe what fixed this issue..."></textarea>
+          <div class="toolbar" style="justify-content:flex-end; margin-top:0.75rem; gap:0.4rem;">
+            <button type="button" class="btn btn-secondary btn-sm" id="cancelResolveBtn">Cancel</button>
+            <button type="submit" class="btn btn-success btn-sm">Confirm Resolve</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="agentToastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
   <script src="../shared/store.js"></script>
+  <script src="service.js"></script>
   <script src="app.js"></script>
+  <script src="../shared/portal-ui.js"></script>
+  <script src="../shared/reports.js"></script>
+  <script src="../shared/command-palette.js"></script>
+  <script src="../shared/theme.js"></script>
 </body>
 </html>
